@@ -16,3 +16,6 @@ output/
 *.token
 .env
 secrets*
+
+# рабочие заметки по ревью (в репозитории не нужны)
+gsw_tools.md
