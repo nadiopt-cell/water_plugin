@@ -30,7 +30,7 @@ class GswPlugin:
         self._install_translator()
 
         icon = QIcon(str(PLUGIN_DIR / "resources" / "icon.svg"))
-        self.action = QAction(icon, self.tr("Панель GSW Tools"), self.iface.mainWindow())
+        self.action = QAction(icon, self.tr("GSW Tools panel"), self.iface.mainWindow())
         self.action.setObjectName("gswToolsAction")
         self.action.triggered.connect(self.show_dock)
         self.iface.addPluginToMenu("&GSW Tools", self.action)

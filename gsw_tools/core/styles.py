@@ -18,7 +18,7 @@ STYLE_DIR = Path(__file__).resolve().parents[1] / "resources" / "styles"
 def style_path(layer_key: str) -> Optional[Path]:
     """Путь к ``.qml`` слоя или ``None``, если стиля ещё нет."""
     if layer_key not in LAYERS:
-        raise ValueError(f"Неизвестный слой: {layer_key!r}")
+        raise ValueError(f"Unknown layer: {layer_key!r}")
     path = STYLE_DIR / f"{layer_key}.qml"
     return path if path.exists() else None
 

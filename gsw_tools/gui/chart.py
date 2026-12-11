@@ -41,14 +41,14 @@ class BarChartWidget(QWidget):
         super().__init__(parent)
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)
-        self._placeholder = QLabel(self.tr("Данных пока нет"), self)
+        self._placeholder = QLabel(self.tr("No data yet"), self)
         self._placeholder.setWordWrap(True)
         self._layout.addWidget(self._placeholder)
 
     # ------------------------------------------------------------------
 
     def clear(self) -> None:
-        self._empty(self.tr("Данных пока нет"))
+        self._empty(self.tr("No data yet"))
 
     def set_data(
         self,
@@ -59,7 +59,7 @@ class BarChartWidget(QWidget):
         pairs = [(str(label), float(value)) for label, value in zip(labels, values)]
         pairs = [(label, value) for label, value in pairs if value > 0]
         if not pairs:
-            self._empty(self.tr("Все значения нулевые"))
+            self._empty(self.tr("All values are zero"))
             return
 
         self._clear_layout()
@@ -70,7 +70,7 @@ class BarChartWidget(QWidget):
             return
         if _HAS_MATPLOTLIB and self._build_matplotlib(labels, values):
             return
-        self._empty(self.tr("Для графика нужен QtCharts или matplotlib"))
+        self._empty(self.tr("Charts require QtCharts or matplotlib"))
 
     # ------------------------------------------------------------------
 
@@ -91,7 +91,7 @@ class BarChartWidget(QWidget):
     def _build_qtcharts(self, labels: Sequence[str], values: Sequence[float], title: str) -> bool:
         try:
             series = QBarSeries()
-            bar_set = QBarSet(self.tr("км²"))
+            bar_set = QBarSet(self.tr("km²"))
             for value in values:
                 bar_set.append(value)
             series.append(bar_set)
@@ -120,7 +120,7 @@ class BarChartWidget(QWidget):
             axes.bar(range(len(values)), values, color="#2f7fc1")
             axes.set_xticks(range(len(labels)))
             axes.set_xticklabels(labels, rotation=40, ha="right", fontsize=7)
-            axes.set_ylabel(self.tr("км²"), fontsize=8)
+            axes.set_ylabel(self.tr("km²"), fontsize=8)
             axes.tick_params(axis="y", labelsize=7)
             figure.tight_layout()
 

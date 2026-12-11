@@ -83,10 +83,10 @@ class TileFetchResult:
 
 
 def human_mb(value_mb: float) -> str:
-    """Человекочитаемый объём: ``850 МБ`` или ``1.4 ГБ``."""
+    """Human-readable size: ``850 MB`` or ``1.4 GB``."""
     if value_mb >= 1024.0:
-        return f"{value_mb / 1024.0:.1f} ГБ"
-    return f"{value_mb:.0f} МБ"
+        return f"{value_mb / 1024.0:.1f} GB"
+    return f"{value_mb:.0f} MB"
 
 
 # ---------------------------------------------------------------------------
@@ -129,9 +129,9 @@ def remote_size(url: str, timeout: float = CONNECT_TIMEOUT) -> Optional[int]:
     except urllib.error.HTTPError as exc:
         if exc.code in _MISSING_CODES:
             return None
-        raise DownloadError(f"HTTP {exc.code} при запросе {url}") from exc
+        raise DownloadError(f"HTTP {exc.code} for {url}") from exc
     except (urllib.error.URLError, OSError) as exc:
-        raise DownloadError(f"Не удалось запросить {url}: {exc}") from exc
+        raise DownloadError(f"Could not request {url}: {exc}") from exc
 
 
 def _remote_size_with_retry(url: str, timeout: float, retries: int) -> Optional[int]:
@@ -169,7 +169,7 @@ def download_tile(
 
     expected = _remote_size_with_retry(url, timeout, retries)
     if expected is None:
-        return DownloadOutcome(STATUS_MISSING, "файл отсутствует в хранилище")
+        return DownloadOutcome(STATUS_MISSING, "file is missing in the storage")
 
     if dest.exists() and dest.stat().st_size == expected:
         if progress is not None:
@@ -197,7 +197,7 @@ def download_tile(
                         if should_cancel is not None and should_cancel():
                             handle.close()
                             part.unlink(missing_ok=True)
-                            raise DownloadCanceled(f"Загрузка отменена: {url}")
+                            raise DownloadCanceled(f"Download canceled: {url}")
                         chunk = response.read(CHUNK_SIZE)
                         if not chunk:
                             break
@@ -208,7 +208,7 @@ def download_tile(
 
             actual = part.stat().st_size
             if actual != expected:
-                raise DownloadError(f"Неполная загрузка {dest.name}: {actual} из {expected} байт")
+                raise DownloadError(f"Incomplete download {dest.name}: {actual} of {expected} bytes")
 
             os.replace(part, dest)
             if progress is not None:
@@ -225,11 +225,11 @@ def download_tile(
                 return DownloadOutcome(STATUS_MISSING, f"HTTP {exc.code}")
             if exc.code == 416:  # Range не совпал с локальным файлом — качаем заново
                 part.unlink(missing_ok=True)
-                last_error = f"HTTP 416 при докачке {url}"
+                last_error = f"HTTP 416 while resuming {url}"
                 continue
-            last_error = f"HTTP {exc.code} при загрузке {url}"
+            last_error = f"HTTP {exc.code} while downloading {url}"
         except (urllib.error.URLError, OSError) as exc:
-            last_error = f"Сетевая ошибка при загрузке {url}: {exc}"
+            last_error = f"Network error while downloading {url}: {exc}"
 
         if attempt <= retries:
             time.sleep(RETRY_BACKOFF * attempt)
@@ -286,16 +286,16 @@ def fetch_tiles(
                 status, message = STATUS_FAILED, str(exc)
 
             if status == STATUS_MISSING:
-                _info(feedback, f"{layer}: тайл {tile.name} отсутствует в хранилище — пропуск")
+                _info(feedback, f"{layer}: tile {tile.name} is missing in the storage — skipped")
                 results.append(TileFetchResult(tile, layer, None, STATUS_MISSING, message=message))
             elif status == STATUS_FAILED:
-                _warn(feedback, f"{layer}: тайл {tile.name} не скачан — {message}")
+                _warn(feedback, f"{layer}: tile {tile.name} was not downloaded — {message}")
                 results.append(TileFetchResult(tile, layer, None, STATUS_FAILED, message=message))
             else:
                 size = path.stat().st_size
                 results.append(TileFetchResult(tile, layer, path, status, size=size))
                 if status == STATUS_DOWNLOADED:
-                    _info(feedback, f"{layer}: {tile.name} загружен ({human_mb(size / 1048576)})")
+                    _info(feedback, f"{layer}: {tile.name} downloaded ({human_mb(size / 1048576)})")
 
             done += 1
             _report(feedback, progress_start + done / total * progress_span)

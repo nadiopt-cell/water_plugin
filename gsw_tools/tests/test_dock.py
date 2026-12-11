@@ -66,7 +66,7 @@ class TestEstimate:
         dock._refresh_estimate()
 
         text = dock._estimate_label.text()
-        assert "Тайлов: 1" in text
+        assert "Tiles: 1" in text
         assert "50E_60N" in text
         assert dock._download_button.isEnabled()
         assert dock._stats_button.isEnabled()
@@ -75,7 +75,7 @@ class TestEstimate:
         dock._aoi = from_bounds(0.0, 40.0, 30.0, 60.0)
         dock._refresh_estimate()
 
-        assert "подтверждение" in dock._estimate_label.text()
+        assert "confirmation" in dock._estimate_label.text()
 
     def test_outside_coverage(self, dock) -> None:
         dock._aoi = from_bounds(0.0, -89.0, 10.0, -85.0)

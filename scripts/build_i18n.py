@@ -64,7 +64,7 @@ def main() -> int:
         print()
         print("lrelease не найден. Соберите .qm в Qt Linguist (File → Release As) или")
         print("укажите путь к lrelease и повторите запуск.")
-        print("Готовый файл положите в gsw_tools/i18n/gsw_tools_en.qm")
+        print("Готовый файл положите в gsw_tools/i18n/gsw_tools_ru.qm")
         return 3
 
     return run(lrelease, PRO_FILE.name)

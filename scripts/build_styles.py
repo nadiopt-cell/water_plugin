@@ -136,7 +136,7 @@ def build_seasonality(layer):
         (
             months,
             colors[months - 1],
-            "12 месяцев (постоянная)" if months == 12 else f"{months} мес.",
+            "12 months (permanent)" if months == 12 else f"{months} mo.",
         )
         for months in range(1, 13)
     ]
@@ -157,7 +157,7 @@ def build_change(layer):
 
 def build_transitions(layer):
     classes = [
-        (code, item.color, item.name_ru)
+        (code, item.color, item.name_en)
         for code, item in sorted(TRANSITIONS.items())
         if code != 0
     ]
@@ -165,7 +165,7 @@ def build_transitions(layer):
 
 
 def build_extent(layer):
-    return paletted(layer, [(1, "#2f7fc1", "Вода была хотя бы раз")], [0, NODATA])
+    return paletted(layer, [(1, "#2f7fc1", "Water detected at least once")], [0, NODATA])
 
 
 BUILDERS = {

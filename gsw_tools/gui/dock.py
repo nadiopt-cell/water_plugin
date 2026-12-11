@@ -59,11 +59,11 @@ from .tasks import DownloadTask, StatsTask
 
 #: Категории для графика: (имя атрибута, подпись).
 CHART_GROUPS = (
-    ("perm_km2", "Постоянная"),
-    ("seas_km2", "Сезонная"),
-    ("ephem_km2", "Эпизодическая"),
-    ("new_km2", "Новая"),
-    ("lost_km2", "Потерянная"),
+    ("perm_km2", "Permanent"),
+    ("seas_km2", "Seasonal"),
+    ("ephem_km2", "Ephemeral"),
+    ("new_km2", "New"),
+    ("lost_km2", "Lost"),
 )
 
 
@@ -92,7 +92,7 @@ class GswDockWidget(QDockWidget):
         self._stats_crs = None
         self._stats_name = "aoi"
         self._temp_layers: List[QgsVectorLayer] = []
-        self._table_columns = [("feature_id", self.tr("Полигон"))] + list(METRIC_FIELDS)
+        self._table_columns = [("feature_id", self.tr("Feature"))] + list(METRIC_FIELDS)
 
         self.setObjectName("gswToolsDock")
         self.setWindowTitle(self.tr("GSW Tools"))
@@ -117,13 +117,13 @@ class GswDockWidget(QDockWidget):
         layout.addWidget(self._build_aoi_group(content))
         layout.addWidget(self._build_data_group(content))
 
-        self._estimate_label = QLabel(self.tr("Задайте область интереса"), content)
+        self._estimate_label = QLabel(self.tr("Set an area of interest"), content)
         self._estimate_label.setWordWrap(True)
         layout.addWidget(self._estimate_label)
 
         buttons = QHBoxLayout()
-        self._download_button = QPushButton(self.tr("Скачать и обрезать"), content)
-        self._stats_button = QPushButton(self.tr("Посчитать площади"), content)
+        self._download_button = QPushButton(self.tr("Download and clip"), content)
+        self._stats_button = QPushButton(self.tr("Compute areas"), content)
         buttons.addWidget(self._download_button)
         buttons.addWidget(self._stats_button)
         layout.addLayout(buttons)
@@ -137,15 +137,15 @@ class GswDockWidget(QDockWidget):
         self.setWidget(scroll)
 
     def _build_aoi_group(self, parent: QWidget) -> QGroupBox:
-        box = QGroupBox(self.tr("Область интереса"), parent)
+        box = QGroupBox(self.tr("Area of interest"), parent)
         layout = QVBoxLayout(box)
 
         self._aoi_combo = QComboBox(box)
         self._aoi_combo.addItems(
             [
-                self.tr("Текущий экстент карты"),
-                self.tr("Выбранные объекты слоя"),
-                self.tr("Нарисовать прямоугольник"),
+                self.tr("Current map extent"),
+                self.tr("Selected features of a layer"),
+                self.tr("Draw a rectangle"),
             ]
         )
         layout.addWidget(self._aoi_combo)
@@ -161,7 +161,7 @@ class GswDockWidget(QDockWidget):
         return box
 
     def _build_data_group(self, parent: QWidget) -> QGroupBox:
-        box = QGroupBox(self.tr("Данные"), parent)
+        box = QGroupBox(self.tr("Data"), parent)
         form = QFormLayout(box)
 
         checks = QWidget(box)
@@ -169,27 +169,27 @@ class GswDockWidget(QDockWidget):
         checks_layout.setContentsMargins(0, 0, 0, 0)
         self._layer_checks: Dict[str, QCheckBox] = {}
         for key in LAYER_KEYS:
-            check = QCheckBox(LAYERS[key].name_ru, checks)
-            check.setToolTip(LAYERS[key].description_ru)
+            check = QCheckBox(LAYERS[key].name_en, checks)
+            check.setToolTip(LAYERS[key].description_en)
             checks_layout.addWidget(check)
             self._layer_checks[key] = check
-        form.addRow(self.tr("Слои:"), checks)
+        form.addRow(self.tr("Layers:"), checks)
 
         self._version_combo = QComboBox(box)
         self._version_combo.addItems([version.label for version in VERSIONS.values()])
-        form.addRow(self.tr("Версия:"), self._version_combo)
+        form.addRow(self.tr("Version:"), self._version_combo)
 
         self._mode_combo = QComboBox(box)
         self._mode_combo.addItems(
-            [self.tr("Скачать в кэш"), self.tr("Читать по сети (/vsicurl/)")]
+            [self.tr("Download to cache"), self.tr("Read over network (/vsicurl/)")]
         )
-        form.addRow(self.tr("Режим:"), self._mode_combo)
+        form.addRow(self.tr("Mode:"), self._mode_combo)
 
-        self._clip_check = QCheckBox(self.tr("Обрезать по контуру (а не по bbox)"), box)
+        self._clip_check = QCheckBox(self.tr("Clip by outline (not just bbox)"), box)
         self._clip_check.setChecked(True)
         form.addRow(self._clip_check)
 
-        self._extent_check = QCheckBox(self.tr("Считать максимальную площадь (extent)"), box)
+        self._extent_check = QCheckBox(self.tr("Also compute maximum extent"), box)
         form.addRow(self._extent_check)
 
         cache_row = QWidget(box)
@@ -200,7 +200,7 @@ class GswDockWidget(QDockWidget):
         self._cache_button.setFixedWidth(28)
         cache_layout.addWidget(self._cache_edit)
         cache_layout.addWidget(self._cache_button)
-        form.addRow(self.tr("Кэш:"), cache_row)
+        form.addRow(self.tr("Cache:"), cache_row)
 
         output_row = QWidget(box)
         output_layout = QHBoxLayout(output_row)
@@ -210,11 +210,11 @@ class GswDockWidget(QDockWidget):
         self._output_button.setFixedWidth(28)
         output_layout.addWidget(self._output_edit)
         output_layout.addWidget(self._output_button)
-        form.addRow(self.tr("Результаты:"), output_row)
+        form.addRow(self.tr("Output:"), output_row)
         return box
 
     def _build_results_group(self, parent: QWidget) -> QGroupBox:
-        box = QGroupBox(self.tr("Результаты"), parent)
+        box = QGroupBox(self.tr("Results"), parent)
         layout = QVBoxLayout(box)
 
         self._table = QTableWidget(0, len(self._table_columns), box)
@@ -227,8 +227,8 @@ class GswDockWidget(QDockWidget):
         layout.addWidget(self._chart)
 
         buttons = QHBoxLayout()
-        self._export_csv_button = QPushButton(self.tr("Экспорт CSV"), box)
-        self._export_png_button = QPushButton(self.tr("Экспорт графика PNG"), box)
+        self._export_csv_button = QPushButton(self.tr("Export CSV"), box)
+        self._export_png_button = QPushButton(self.tr("Export chart PNG"), box)
         self._export_csv_button.setEnabled(False)
         self._export_png_button.setEnabled(False)
         buttons.addWidget(self._export_csv_button)
@@ -283,14 +283,14 @@ class GswDockWidget(QDockWidget):
         tool.extentChanged.connect(self._on_drawn_extent)
         self._draw_tool = tool
         canvas.setMapTool(tool)
-        self._notify(self.tr("Нарисуйте прямоугольник на карте"), Qgis.Info)
+        self._notify(self.tr("Draw a rectangle on the map"), Qgis.Info)
 
     def _on_drawn_extent(self, extent: QgsRectangle) -> None:
         self._aoi = from_extent(
             extent,
             self.iface.mapCanvas().mapSettings().destinationCrs(),
             QgsProject.instance().transformContext(),
-            name=self.tr("рисунок"),
+            name=self.tr("drawn"),
         )
         self._aoi_layer_id = None
         self._refresh_estimate()
@@ -307,7 +307,7 @@ class GswDockWidget(QDockWidget):
             canvas.extent(),
             canvas.mapSettings().destinationCrs(),
             QgsProject.instance().transformContext(),
-            name=self.tr("экстент карты"),
+            name=self.tr("map extent"),
         )
         self._aoi_layer_id = None
         self._refresh_estimate()
@@ -351,15 +351,15 @@ class GswDockWidget(QDockWidget):
 
     def _refresh_estimate(self) -> None:
         if self._aoi is None:
-            self._aoi_label.setText(self.tr("Область не задана"))
-            self._estimate_label.setText(self.tr("Задайте область интереса"))
+            self._aoi_label.setText(self.tr("Area not set"))
+            self._estimate_label.setText(self.tr("Set an area of interest"))
             self._download_button.setEnabled(False)
             self._stats_button.setEnabled(False)
             return
 
         west, south, east, north = self._aoi.bbox
         self._aoi_label.setText(
-            self.tr("Ш: {w:.3f}…{e:.3f}°, СШ: {s:.3f}…{n:.3f}°").format(
+            self.tr("W: {w:.3f}…{e:.3f}°, S: {s:.3f}…{n:.3f}°").format(
                 w=west, e=east, s=south, n=north
             )
         )
@@ -374,13 +374,13 @@ class GswDockWidget(QDockWidget):
 
         layers = self._selected_layer_keys()
         size = estimate_size_mb(tiles, layers) if layers else 0.0
-        text = self.tr("Тайлов: {count} ({names}) · ~{size}").format(
+        text = self.tr("Tiles: {count} ({names}) · ~{size}").format(
             count=len(tiles),
             names=", ".join(tile.name for tile in tiles[:4]),
             size=human_mb(size),
         )
         if needs_confirmation(len(tiles)):
-            text += "\n" + self.tr("Большой AOI — спросим подтверждение перед запуском")
+            text += "\n" + self.tr("Large AOI — will ask for confirmation before running")
             self._estimate_label.setStyleSheet("color: #b36b00;")
         else:
             self._estimate_label.setStyleSheet("")
@@ -398,7 +398,7 @@ class GswDockWidget(QDockWidget):
             return
         layers = self._selected_layer_keys()
         if not layers:
-            self._notify(self.tr("Выберите хотя бы один слой"), Qgis.Warning)
+            self._notify(self.tr("Select at least one layer"), Qgis.Warning)
             return
 
         version = self._current_version()
@@ -411,8 +411,8 @@ class GswDockWidget(QDockWidget):
         if needs_confirmation(len(tiles)):
             answer = QMessageBox.question(
                 self,
-                self.tr("Большой AOI"),
-                self.tr("Область покрывает {count} тайлов (~{size}). Продолжить?").format(
+                self.tr("Large AOI"),
+                self.tr("The area covers {count} tiles (~{size}). Continue?").format(
                     count=len(tiles), size=human_mb(estimate_size_mb(tiles, layers))
                 ),
                 QMessageBox.Yes | QMessageBox.No,
@@ -450,8 +450,8 @@ class GswDockWidget(QDockWidget):
         if needs_confirmation(len(tiles)):
             answer = QMessageBox.question(
                 self,
-                self.tr("Большой AOI"),
-                self.tr("Область покрывает {count} тайлов (~{size}). Продолжить?").format(
+                self.tr("Large AOI"),
+                self.tr("The area covers {count} tiles (~{size}). Continue?").format(
                     count=len(tiles), size=human_mb(estimate_size_mb(tiles, needed))
                 ),
                 QMessageBox.Yes | QMessageBox.No,
@@ -462,7 +462,7 @@ class GswDockWidget(QDockWidget):
 
         features, geometries, crs, name = self._collect_features()
         if not features:
-            self._notify(self.tr("Нет полигонов для расчёта"), Qgis.Warning)
+            self._notify(self.tr("No polygons to compute"), Qgis.Warning)
             return
 
         self._stats_geometries = geometries
@@ -548,7 +548,7 @@ class GswDockWidget(QDockWidget):
             layer = QgsRasterLayer(str(path), Path(path).stem)
             if not layer.isValid():
                 self._notify(
-                    self.tr("Не удалось открыть {path}").format(path=path), Qgis.Warning
+                    self.tr("Could not open {path}").format(path=path), Qgis.Warning
                 )
                 continue
             styles.apply_to_layer(layer, key)
@@ -557,16 +557,16 @@ class GswDockWidget(QDockWidget):
 
         if loaded:
             self._notify(
-                self.tr("Готово: {count} слой(ёв) добавлено в проект").format(count=loaded),
+                self.tr("Done: {count} layer(s) added to the project").format(count=loaded),
                 Qgis.Success,
             )
         else:
-            self._notify(self.tr("Ни одного слоя не получено"), Qgis.Warning)
+            self._notify(self.tr("No layers were produced"), Qgis.Warning)
 
     def _on_stats_finished(self, task) -> None:
         self._stats_rows = list(task.rows)
         if not self._stats_rows:
-            self._notify(self.tr("Результат статистики пуст"), Qgis.Warning)
+            self._notify(self.tr("Statistics result is empty"), Qgis.Warning)
             return
 
         self._fill_table()
@@ -578,7 +578,7 @@ class GswDockWidget(QDockWidget):
         if layer is not None:
             QgsProject.instance().addMapLayer(layer)
         self._notify(
-            self.tr("Посчитано полигонов: {count}").format(count=len(self._stats_rows)),
+            self.tr("Polygons computed: {count}").format(count=len(self._stats_rows)),
             Qgis.Success,
         )
 
@@ -632,7 +632,7 @@ class GswDockWidget(QDockWidget):
             sum(float(row.get(name) or 0.0) for row in self._stats_rows)
             for name, _label in CHART_GROUPS
         ]
-        self._chart.set_data(labels, values, self.tr("Площади воды, км²"))
+        self._chart.set_data(labels, values, self.tr("Water areas, km²"))
 
     # ------------------------------------------------------------------
     # экспорт
@@ -643,7 +643,7 @@ class GswDockWidget(QDockWidget):
             return
         default = str(Path(self._output_edit.text()) / "gsw_stats.csv")
         path, _filter = QFileDialog.getSaveFileName(
-            self, self.tr("Экспорт CSV"), default, self.tr("CSV (*.csv)")
+            self, self.tr("Export CSV"), default, self.tr("CSV (*.csv)")
         )
         if not path:
             return
@@ -653,19 +653,19 @@ class GswDockWidget(QDockWidget):
             writer.writeheader()
             for row in self._stats_rows:
                 writer.writerow({name: row.get(name, "") for name in columns})
-        self._notify(self.tr("Таблица сохранена: {path}").format(path=path), Qgis.Success)
+        self._notify(self.tr("Table saved: {path}").format(path=path), Qgis.Success)
 
     def _export_png(self) -> None:
         default = str(Path(self._output_edit.text()) / "gsw_chart.png")
         path, _filter = QFileDialog.getSaveFileName(
-            self, self.tr("Экспорт графика"), default, self.tr("PNG (*.png)")
+            self, self.tr("Export chart"), default, self.tr("PNG (*.png)")
         )
         if not path:
             return
         if self._chart.grab().save(path):
-            self._notify(self.tr("График сохранён: {path}").format(path=path), Qgis.Success)
+            self._notify(self.tr("Chart saved: {path}").format(path=path), Qgis.Success)
         else:
-            self._notify(self.tr("Не удалось сохранить график"), Qgis.Warning)
+            self._notify(self.tr("Could not save the chart"), Qgis.Warning)
 
     # ------------------------------------------------------------------
     # служебное
@@ -707,14 +707,14 @@ class GswDockWidget(QDockWidget):
 
     def _pick_cache_dir(self) -> None:
         path = QFileDialog.getExistingDirectory(
-            self, self.tr("Папка кэша"), self._cache_edit.text()
+            self, self.tr("Cache folder"), self._cache_edit.text()
         )
         if path:
             self._cache_edit.setText(path)
 
     def _pick_output_dir(self) -> None:
         path = QFileDialog.getExistingDirectory(
-            self, self.tr("Папка результатов"), self._output_edit.text()
+            self, self.tr("Output folder"), self._output_edit.text()
         )
         if path:
             self._output_edit.setText(path)
@@ -723,10 +723,10 @@ class GswDockWidget(QDockWidget):
         try:
             bar = QProgressBar()
             bar.setRange(0, 100)
-            cancel = QPushButton(self.tr("Отмена"))
+            cancel = QPushButton(self.tr("Cancel"))
             cancel.clicked.connect(task.cancel)
             message = self.iface.messageBar().createMessage(
-                self.tr("GSW Tools"), self.tr("Выполняется…")
+                self.tr("GSW Tools"), self.tr("Running…")
             )
             message.layout().addWidget(bar)
             message.layout().addWidget(cancel)

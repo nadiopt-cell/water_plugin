@@ -65,10 +65,10 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         return "downloadclip"
 
     def displayName(self) -> str:  # noqa: N802 - имя требуется QGIS
-        return self.tr("Скачать и обрезать GSW")
+        return self.tr("Download and clip GSW")
 
     def group(self) -> str:
-        return self.tr("Загрузка")
+        return self.tr("Download")
 
     def groupId(self) -> str:  # noqa: N802 - имя требуется QGIS
         return "download"
@@ -82,10 +82,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
 
     def shortHelpString(self) -> str:  # noqa: N802 - имя требуется QGIS
         return self.tr(
-            "Определяет тайлы JRC Global Surface Water по области интереса, скачивает их "
-            "в кэш (с докачкой) или читает по сети через /vsicurl/, собирает мозаику, "
-            "обрезает по контуру AOI и добавляет результат в проект.\n\n"
-            "Данные: EC JRC/Google, Pekel et al. (2016), Nature 540, 418-422."
+            "Finds JRC Global Surface Water tiles for the area of interest, downloads them into a resumable cache (or streams them via /vsicurl/), mosaics, clips by the AOI outline and adds the result to the project.\n\nData: EC JRC/Google, Pekel et al. (2016), Nature 540, 418-422."
         )
 
     # ------------------------------------------------------------------
@@ -96,7 +93,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterFeatureSource(
                 self.AOI,
-                self.tr("Область интереса (полигоны)"),
+                self.tr("Area of interest (polygons)"),
                 [QgsProcessing.TypeVectorPolygon],
                 optional=True,
             )
@@ -104,15 +101,15 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterExtent(
                 self.EXTENT,
-                self.tr("...или экстент AOI"),
+                self.tr("...or an AOI extent"),
                 optional=True,
             )
         )
         self.addParameter(
             QgsProcessingParameterEnum(
                 self.LAYERS,
-                self.tr("Слои данных"),
-                options=[f"{info.name_ru} ({key})" for key, info in LAYERS.items()],
+                self.tr("Data layers"),
+                options=[f"{info.name_en} ({key})" for key, info in LAYERS.items()],
                 allowMultiple=True,
                 defaultValue=[0, 4],
             )
@@ -120,7 +117,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterEnum(
                 self.VERSION,
-                self.tr("Версия датасета"),
+                self.tr("Dataset version"),
                 options=[version.label for version in VERSIONS.values()],
                 defaultValue=0,
             )
@@ -128,10 +125,10 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterEnum(
                 self.MODE,
-                self.tr("Режим получения данных"),
+                self.tr("Data acquisition mode"),
                 options=[
-                    self.tr("Скачать в кэш (быстро потом, нужно место на диске)"),
-                    self.tr("Читать по сети /vsicurl/ (без полной загрузки)"),
+                    self.tr("Download to cache (fast afterwards, needs disk space)"),
+                    self.tr("Read over network /vsicurl/ (no full download)"),
                 ],
                 defaultValue=self.MODE_DOWNLOAD,
             )
@@ -139,14 +136,14 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterBoolean(
                 self.CLIP,
-                self.tr("Обрезать по контуру AOI (иначе только по bbox)"),
+                self.tr("Clip by the AOI outline (otherwise bbox only)"),
                 defaultValue=True,
             )
         )
         self.addParameter(
             QgsProcessingParameterFile(
                 self.CACHE_DIR,
-                self.tr("Папка кэша тайлов"),
+                self.tr("Tile cache folder"),
                 behavior=QgsProcessingParameterFile.Folder,
                 defaultValue=self._default_cache_dir(),
                 optional=True,
@@ -155,25 +152,25 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterFolderDestination(
                 self.OUTPUT_DIR,
-                self.tr("Папка для результатов"),
+                self.tr("Output folder"),
             )
         )
         self.addParameter(
             QgsProcessingParameterBoolean(
                 self.LOAD,
-                self.tr("Добавить результат в проект"),
+                self.tr("Add the result to the project"),
                 defaultValue=True,
             )
         )
         self.addOutput(
             QgsProcessingOutputMultipleLayers(
-                self.OUTPUT_LAYERS, self.tr("Созданные слои")
+                self.OUTPUT_LAYERS, self.tr("Created layers")
             )
         )
         self.addParameter(
             QgsProcessingParameterBoolean(
                 self.ALLOW_LARGE,
-                self.tr("Разрешить большой AOI (больше {count} тайлов)").format(
+                self.tr("Allow a large AOI (more than {count} tiles)").format(
                     count=MAX_TILES_WITHOUT_CONFIRM
                 ),
                 defaultValue=False,
@@ -190,7 +187,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
             for index in self.parameterAsEnums(parameters, self.LAYERS, context)
         ]
         if not layer_keys:
-            raise QgsProcessingException(self.tr("Не выбран ни один слой данных"))
+            raise QgsProcessingException(self.tr("No data layer selected"))
 
         versions = list(VERSIONS.values())
         version = versions[self.parameterAsEnum(parameters, self.VERSION, context)]
@@ -209,7 +206,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         aoi = self._resolve_aoi(parameters, context)
         if aoi is None:
             raise QgsProcessingException(
-                self.tr("Не задана область интереса: укажите слой или экстент")
+                self.tr("Area of interest is not set: provide a layer or an extent")
             )
 
         try:
@@ -219,7 +216,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
 
         estimated_mb = download.estimate_size_mb(tiles, layer_keys)
         feedback.pushInfo(
-            self.tr("Тайлов: {count}; оценка объёма: {size}").format(
+            self.tr("Tiles: {count}; estimated size: {size}").format(
                 count=len(tiles), size=download.human_mb(estimated_mb)
             )
         )
@@ -227,13 +224,12 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         if len(tiles) > MAX_TILES_WITHOUT_CONFIRM and not allow_large:
             raise QgsProcessingException(
                 self.tr(
-                    "AOI покрывает {count} тайлов (~{size}). Это большой объём. "
-                    "Включите параметр «Разрешить большой AOI» или уменьшите область."
+                    "The AOI covers {count} tiles (~{size}). This is a large download. Enable \"Allow a large AOI\" or shrink the area."
                 ).format(count=len(tiles), size=download.human_mb(estimated_mb))
             )
         if estimated_mb > 500:
             feedback.pushWarning(
-                self.tr("Большая загрузка: ~{size}").format(size=download.human_mb(estimated_mb))
+                self.tr("Large download: ~{size}").format(size=download.human_mb(estimated_mb))
             )
 
         aoi_name = self._sanitize(aoi.name)
@@ -274,7 +270,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
 
         if not written:
             raise QgsProcessingException(
-                self.tr("Ни одного слоя не получено: тайлов с данными не найдено")
+                self.tr("No layers produced: no tiles with data found")
             )
 
         feedback.setProgress(100)
@@ -306,12 +302,12 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
             raster = QgsRasterLayer(str(path), path.stem)
             if not raster.isValid():
                 feedback.pushWarning(
-                    self.tr("Не удалось открыть результат: {path}").format(path=path)
+                    self.tr("Could not open the result: {path}").format(path=path)
                 )
                 continue
             if not styles.apply_to_layer(raster, layer_key):
                 feedback.pushInfo(
-                    self.tr("Растровый слой открыт без пользовательской стилизации")
+                    self.tr("Raster layer opened without custom styling")
                 )
             QgsProject.instance().addMapLayer(raster)
 

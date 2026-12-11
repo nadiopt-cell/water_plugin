@@ -61,10 +61,10 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
         return "waterstats"
 
     def displayName(self) -> str:  # noqa: N802
-        return self.tr("Статистика воды по полигонам")
+        return self.tr("Water statistics by polygons")
 
     def group(self) -> str:
-        return self.tr("Анализ")
+        return self.tr("Analysis")
 
     def groupId(self) -> str:  # noqa: N802
         return "analysis"
@@ -77,13 +77,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
 
     def shortHelpString(self) -> str:  # noqa: N802
         return self.tr(
-            "Для каждого полигона считает площади воды по слою transitions: "
-            "постоянная, сезонная, эпизодическая, новая и потерянная, сезонная→постоянная "
-            "и наоборот, а также долю воды от площади полигона.\n\n"
-            "Площадь пикселя считается точно на эллипсоиде WGS84 с поправкой на широту "
-            "(на 60° пиксель вдвое меньше, чем на экваторе).\n\n"
-            "«Постоянная» и «сезонная» — состояние в конце периода, поэтому они пересекаются "
-            "с «новой» и «потерянной» водой: см. docs/decisions.md (D-007)."
+            "Computes water areas for every polygon from the transitions layer: permanent, seasonal, ephemeral, new and lost water, seasonal→permanent and the reverse, plus the water share of the polygon area.\n\nPixel area is computed exactly on the WGS84 ellipsoid with latitude correction (a pixel at 60° is almost half the equatorial one).\n\n\"Permanent\" and \"seasonal\" describe the state at the end of the period, so they overlap with \"new\" and \"lost\" water: see docs/decisions.md (D-007)."
         )
 
     # ------------------------------------------------------------------
@@ -94,14 +88,14 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterFeatureSource(
                 self.POLYGONS,
-                self.tr("Полигоны для расчёта"),
+                self.tr("Polygons to compute"),
                 [QgsProcessing.TypeVectorPolygon],
             )
         )
         self.addParameter(
             QgsProcessingParameterField(
                 self.ID_FIELD,
-                self.tr("Поле-идентификатор (необязательно)"),
+                self.tr("Identifier field (optional)"),
                 parentLayerParameterName=self.POLYGONS,
                 optional=True,
             )
@@ -109,14 +103,14 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterBoolean(
                 self.WITH_EXTENT,
-                self.tr("Считать максимальную площадь воды (слой extent)"),
+                self.tr("Also compute maximum water extent (extent layer)"),
                 defaultValue=False,
             )
         )
         self.addParameter(
             QgsProcessingParameterEnum(
                 self.VERSION,
-                self.tr("Версия датасета"),
+                self.tr("Dataset version"),
                 options=[version.label for version in VERSIONS.values()],
                 defaultValue=0,
             )
@@ -124,10 +118,10 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterEnum(
                 self.MODE,
-                self.tr("Режим получения данных"),
+                self.tr("Data acquisition mode"),
                 options=[
-                    self.tr("Скачать тайлы в кэш"),
-                    self.tr("Читать по сети /vsicurl/"),
+                    self.tr("Download tiles to cache"),
+                    self.tr("Read over network /vsicurl/"),
                 ],
                 defaultValue=self.MODE_DOWNLOAD,
             )
@@ -135,7 +129,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterFile(
                 self.CACHE_DIR,
-                self.tr("Папка кэша тайлов"),
+                self.tr("Tile cache folder"),
                 behavior=QgsProcessingParameterFile.Folder,
                 defaultValue=self._default_cache_dir(),
                 optional=True,
@@ -144,7 +138,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(
             QgsProcessingParameterBoolean(
                 self.ALLOW_LARGE,
-                self.tr("Разрешить большой AOI (больше {count} тайлов)").format(
+                self.tr("Allow a large AOI (more than {count} tiles)").format(
                     count=MAX_TILES_WITHOUT_CONFIRM
                 ),
                 defaultValue=False,
@@ -152,13 +146,13 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
         )
         self.addParameter(
             QgsProcessingParameterFeatureSink(
-                self.OUTPUT, self.tr("Полигоны с площадями")
+                self.OUTPUT, self.tr("Polygons with areas")
             )
         )
         self.addParameter(
             QgsProcessingParameterFileDestination(
                 self.CSV,
-                self.tr("Таблица CSV (необязательно)"),
+                self.tr("CSV table (optional)"),
                 self.tr("CSV (*.csv)"),
                 optional=True,
             )
@@ -171,7 +165,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
     def processAlgorithm(self, parameters, context, feedback):  # noqa: N802
         source = self.parameterAsSource(parameters, self.POLYGONS, context)
         if source is None:
-            raise QgsProcessingException(self.tr("Не задан слой полигонов"))
+            raise QgsProcessingException(self.tr("Polygon layer is not set"))
 
         version = list(VERSIONS.values())[self.parameterAsEnum(parameters, self.VERSION, context)]
         mode = self.parameterAsEnum(parameters, self.MODE, context)
@@ -184,7 +178,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
 
         geometries = self._collect_geometries(source, context, id_field)
         if not geometries:
-            raise QgsProcessingException(self.tr("В слое нет полигонов с геометрией"))
+            raise QgsProcessingException(self.tr("The layer has no polygons with geometry"))
 
         overall = QgsRectangle()
         for item in geometries:
@@ -203,15 +197,14 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
 
         estimated_mb = download.estimate_size_mb(tiles, ["transitions"])
         feedback.pushInfo(
-            self.tr("Полигонов: {count}; тайлов: {tiles}; ~{size}").format(
+            self.tr("Polygons: {count}; tiles: {tiles}; ~{size}").format(
                 count=len(geometries), tiles=len(tiles), size=download.human_mb(estimated_mb)
             )
         )
         if len(tiles) > MAX_TILES_WITHOUT_CONFIRM and not allow_large:
             raise QgsProcessingException(
                 self.tr(
-                    "AOI покрывает {count} тайлов (~{size}). Включите «Разрешить большой AOI» "
-                    "или уменьшите область."
+                    "The AOI covers {count} tiles (~{size}). Enable \"Allow a large AOI\" or shrink the area."
                 ).format(count=len(tiles), size=download.human_mb(estimated_mb))
             )
 
@@ -222,7 +215,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
             datasets = pipeline.open_datasets(tiles, needed, version, mode, cache_dir, feedback)
             if "transitions" not in datasets:
                 raise QgsProcessingException(
-                    self.tr("Не удалось получить слой transitions: нет доступных тайлов")
+                    self.tr("Could not obtain the transitions layer: no available tiles")
                 )
 
             fields, sink, sink_id = self._prepare_output(parameters, context, source, id_field)
@@ -305,7 +298,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
             source.sourceCrs(),
         )
         if sink is None:
-            raise QgsProcessingException(self.tr("Не удалось создать выходной слой"))
+            raise QgsProcessingException(self.tr("Could not create the output layer"))
         return fields, sink, sink_id
 
     def _write_csv(self, parameters, context, rows: Sequence[dict], feedback) -> Optional[str]:
@@ -323,7 +316,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
             writer.writeheader()
             for row in rows:
                 writer.writerow({column: row.get(column, "") for column in columns})
-        feedback.pushInfo(self.tr("Таблица сохранена: {path}").format(path=path))
+        feedback.pushInfo(self.tr("Table saved: {path}").format(path=path))
         return path
 
     @staticmethod

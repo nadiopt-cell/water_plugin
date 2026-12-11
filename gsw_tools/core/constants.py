@@ -106,6 +106,7 @@ class LayerInfo:
     #: Категориальный слой (палитра) или непрерывный (градиент).
     categorical: bool = False
     description_ru: str = ""
+    description_en: str = ""
 
 
 LAYERS: Dict[str, LayerInfo] = {
@@ -118,6 +119,7 @@ LAYERS: Dict[str, LayerInfo] = {
         nodata=NODATA,
         approx_mb=55.0,
         description_ru="Процент времени (1984–2024), когда в пикселе была вода.",
+        description_en="Share of time (1984-2024) water was present in a pixel.",
     ),
     "change": LayerInfo(
         key="change",
@@ -128,6 +130,7 @@ LAYERS: Dict[str, LayerInfo] = {
         nodata=NODATA,
         approx_mb=25.0,
         description_ru="Изменение occurrence между эпохами; 100 — без изменений.",
+        description_en="Change in occurrence between epochs; 100 means no change.",
     ),
     "seasonality": LayerInfo(
         key="seasonality",
@@ -139,6 +142,7 @@ LAYERS: Dict[str, LayerInfo] = {
         approx_mb=8.0,
         categorical=True,
         description_ru="Сколько месяцев в году в пикселе была вода (0–12).",
+        description_en="Number of months per year with water (0-12).",
     ),
     "recurrence": LayerInfo(
         key="recurrence",
@@ -149,6 +153,7 @@ LAYERS: Dict[str, LayerInfo] = {
         nodata=NODATA,
         approx_mb=18.0,
         description_ru="Процент лет, в которые вода возвращалась.",
+        description_en="Share of years in which water returned.",
     ),
     "transitions": LayerInfo(
         key="transitions",
@@ -160,6 +165,7 @@ LAYERS: Dict[str, LayerInfo] = {
         approx_mb=12.0,
         categorical=True,
         description_ru="Класс изменения между первой и последней эпохой.",
+        description_en="Change class between the first and the last epoch.",
     ),
     "extent": LayerInfo(
         key="extent",
@@ -171,6 +177,7 @@ LAYERS: Dict[str, LayerInfo] = {
         approx_mb=8.0,
         categorical=True,
         description_ru="1 — вода была хотя бы раз, 0 — не было.",
+        description_en="1 - water detected at least once, 0 - never.",
     ),
 }
 

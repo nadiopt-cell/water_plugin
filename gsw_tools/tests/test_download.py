@@ -245,7 +245,7 @@ class TestFetchTiles:
             download.STATUS_DOWNLOADED,
             download.STATUS_MISSING,
         ]
-        assert any("отсутствует" in message for message in feedback.infos)
+        assert any("missing" in message for message in feedback.infos)
         assert download.group_paths(results) == {"occurrence": [results[0].path]}
 
     def test_cancel_propagates(self, server, tmp_path: Path) -> None:
@@ -274,8 +274,8 @@ class TestEstimate:
         assert download.needs_confirmation(5) is True
 
     def test_human_mb(self) -> None:
-        assert download.human_mb(850) == "850 МБ"
-        assert download.human_mb(2048) == "2.0 ГБ"
+        assert download.human_mb(850) == "850 MB"
+        assert download.human_mb(2048) == "2.0 GB"
 
     def test_cache_path_layout(self, tmp_path: Path) -> None:
         path = download.cache_path(tmp_path, Tile(40, 50), "occurrence", V1_5_2024)

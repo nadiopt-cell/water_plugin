@@ -73,7 +73,7 @@ class TestTransitionsStyle:
         assert values == [code for code in TRANSITIONS if code != 0]
         labels = {item.label for item in classes}
         for code in values:
-            assert TRANSITIONS[code].name_ru in labels
+            assert TRANSITIONS[code].name_en in labels
 
     def test_nodata_and_zero_are_transparent(self, raster_layer) -> None:
         assert styles.apply_to_layer(raster_layer, "transitions")

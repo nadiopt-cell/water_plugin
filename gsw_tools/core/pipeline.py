@@ -21,23 +21,23 @@ MODE_VSICURL = 1
 
 #: Числовые поля результата статистики: (имя атрибута, подпись).
 METRIC_FIELDS: Tuple[Tuple[str, str], ...] = (
-    ("total_km2", "Площадь зоны, км²"),
-    ("water_km2", "Вода всего, км²"),
-    ("water_pct", "Доля воды, %"),
-    ("perm_km2", "Постоянная вода, км²"),
-    ("seas_km2", "Сезонная вода, км²"),
-    ("ephem_km2", "Эпизодическая вода, км²"),
-    ("new_km2", "Новая вода, км²"),
-    ("lost_km2", "Потерянная вода, км²"),
-    ("s2p_km2", "Сезонная → постоянная, км²"),
-    ("p2s_km2", "Постоянная → сезонная, км²"),
-    ("maxext_km2", "Максимальная площадь воды, км²"),
+    ("total_km2", "Zone area, km²"),
+    ("water_km2", "Water total, km²"),
+    ("water_pct", "Water share, %"),
+    ("perm_km2", "Permanent water, km²"),
+    ("seas_km2", "Seasonal water, km²"),
+    ("ephem_km2", "Ephemeral water, km²"),
+    ("new_km2", "New water, km²"),
+    ("lost_km2", "Lost water, km²"),
+    ("s2p_km2", "Seasonal → permanent, km²"),
+    ("p2s_km2", "Permanent → seasonal, km²"),
+    ("maxext_km2", "Maximum water extent, km²"),
 )
 
 
 def _layer_name(layer: str) -> str:
     info = LAYERS.get(layer)
-    return info.name_ru if info else layer
+    return info.name_en if info else layer
 
 
 def fetch_sources(
@@ -67,12 +67,12 @@ def fetch_sources(
         missing = sum(1 for result in results if result.status == download.STATUS_MISSING)
         failed = sum(1 for result in results if result.status == download.STATUS_FAILED)
         if missing:
-            push_info(feedback, f"Пропущено тайлов без данных: {missing}")
+            push_info(feedback, f"Tiles without data skipped: {missing}")
         if failed:
-            push_warning(feedback, f"Не удалось скачать тайлов: {failed}")
+            push_warning(feedback, f"Tiles that failed to download: {failed}")
         for layer in layers:
             if not sources.get(layer):
-                push_warning(feedback, f"Слой «{_layer_name(layer)}»: тайлов с данными нет")
+                push_warning(feedback, f'Layer "{_layer_name(layer)}": no tiles with data')
         return sources
 
     sources = {}
@@ -91,7 +91,7 @@ def fetch_sources(
             done += 1
             report(feedback, progress_start + done / total * progress_span)
         if not sources.get(layer):
-            push_warning(feedback, f"Слой «{_layer_name(layer)}»: тайлов с данными нет")
+            push_warning(feedback, f'Layer "{_layer_name(layer)}": no tiles with data')
     return sources
 
 
@@ -118,7 +118,7 @@ def build_layers(
         for index, layer in enumerate(layers):
             files = sources.get(layer) or []
             if not files:
-                push_warning(feedback, f"Слой «{_layer_name(layer)}»: тайлов с данными нет")
+                push_warning(feedback, f'Layer "{_layer_name(layer)}": no tiles with data')
                 continue
             out_path = out_dir / f"gsw_{layer}_{aoi_name}.tif"
             mosaic.build_mosaic(
@@ -132,7 +132,7 @@ def build_layers(
                 progress_span=step,
             )
             written.append((out_path, layer))
-            push_info(feedback, f"Готово: {out_path}")
+            push_info(feedback, f"Done: {out_path}")
     return written
 
 

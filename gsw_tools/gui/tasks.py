@@ -43,7 +43,7 @@ class DownloadTask(QgsTask):
         cutline_wkt: Optional[str] = None,
         aoi_name: str = "aoi",
     ) -> None:
-        super().__init__("GSW: скачивание и обрезка", _cancel_flag())
+        super().__init__("GSW: download and clip", _cancel_flag())
         self.tiles = list(tiles)
         self.layers = list(layers)
         self.version = version
@@ -100,7 +100,7 @@ class StatsTask(QgsTask):
         cache_dir: Path = Path("."),
         with_extent: bool = False,
     ) -> None:
-        super().__init__("GSW: статистика воды", _cancel_flag())
+        super().__init__("GSW: water statistics", _cancel_flag())
         self.tiles = list(tiles)
         self.features = list(features)
         self.version = version
@@ -122,7 +122,7 @@ class StatsTask(QgsTask):
                 feedback=self,
             )
             if "transitions" not in datasets:
-                self.error = "Нет доступных тайлов transitions"
+                self.error = "No available transitions tiles"
                 return False
             if self.isCanceled():
                 return False

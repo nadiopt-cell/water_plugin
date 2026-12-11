@@ -32,7 +32,7 @@ def _gdal():
     try:
         from osgeo import gdal
     except ImportError as exc:  # pragma: no cover - зависит от окружения
-        raise MosaicError("Не найден GDAL (osgeo). Запустите внутри QGIS.") from exc
+        raise MosaicError("GDAL (osgeo) not found. Run inside QGIS.") from exc
     return gdal
 
 
@@ -74,7 +74,7 @@ def _write_cutline(wkt: str) -> str:
 
     geometry = ogr.CreateGeometryFromWkt(wkt)
     if geometry is None:
-        raise MosaicError("Не удалось разобрать контур AOI (WKT)")
+        raise MosaicError("Could not parse the AOI outline (WKT)")
 
     srs = osr.SpatialReference()
     srs.ImportFromEPSG(4326)
@@ -95,13 +95,13 @@ def open_vrt(sources: Sequence[str]):
     gdal = _gdal()
     files = [str(source) for source in sources]
     if not files:
-        raise MosaicError("Нет исходных тайлов")
+        raise MosaicError("No source tiles")
     try:
         virtual = gdal.BuildVRT("", files, resolution="highest")
     except RuntimeError as exc:
-        raise MosaicError(f"Не удалось построить VRT: {exc}") from exc
+        raise MosaicError(f"Could not build the VRT: {exc}") from exc
     if virtual is None:
-        raise MosaicError("Не удалось построить VRT из тайлов JRC GSW")
+        raise MosaicError("Could not build a VRT from JRC GSW tiles")
     return virtual
 
 
@@ -137,9 +137,9 @@ def build_mosaic(
 
     files = [str(source) for source in sources]
     if not files:
-        raise MosaicError("Нет исходных тайлов для мозаики")
+        raise MosaicError("No source tiles for the mosaic")
 
-    push_info(feedback, f"Сборка мозаики из {len(files)} тайл(ов) → {out_path.name}")
+    push_info(feedback, f"Building a mosaic from {len(files)} tile(s) → {out_path.name}")
 
     virtual = open_vrt(files)
 
@@ -171,8 +171,8 @@ def build_mosaic(
             result = gdal.Warp(str(out_path), virtual, **options)
         except RuntimeError as exc:
             if is_canceled(feedback):
-                raise MosaicCanceled(f"Сборка мозаики отменена: {out_path.name}") from exc
-            raise MosaicError(f"GDAL Warp не смог создать {out_path}: {exc}") from exc
+                raise MosaicCanceled(f"Mosaic canceled: {out_path.name}") from exc
+            raise MosaicError(f"GDAL Warp could not create {out_path}: {exc}") from exc
     finally:
         virtual = None
         if cutline_path is not None:
@@ -180,8 +180,8 @@ def build_mosaic(
 
     if result is None:
         if is_canceled(feedback):
-            raise MosaicCanceled(f"Сборка мозаики отменена: {out_path.name}")
-        raise MosaicError(f"GDAL Warp не смог создать {out_path}")
+            raise MosaicCanceled(f"Mosaic canceled: {out_path.name}")
+        raise MosaicError(f"GDAL Warp could not create {out_path}")
     result.FlushCache()
     del result
     return out_path

@@ -1,9 +1,9 @@
 # Проект переводов GSW Tools.
-# Исходные строки в коде — русские, перевод на английский:
+# Исходные строки в коде — английские, перевод на русский:
 #   lupdate gsw_tools.pro   # обновить .ts
 #   lrelease gsw_tools.pro  # собрать .qm рядом с .ts
-# Готовый .qm кладём в gsw_tools/i18n/gsw_tools_en.qm — плагин подхватит его
-# при английской локали QGIS (см. plugin.py).
+# Готовый .qm кладём в gsw_tools/i18n/gsw_tools_ru.qm — плагин подхватит его
+# при русской локали QGIS (см. plugin.py).
 
 SOURCES = \
     ../gsw_tools/plugin.py \
@@ -14,6 +14,6 @@ SOURCES = \
     ../gsw_tools/processing/alg_water_stats.py \
     ../gsw_tools/processing/provider.py
 
-TRANSLATIONS = gsw_tools_en.ts
+TRANSLATIONS = gsw_tools_ru.ts
 
 CODECFORTR = UTF-8

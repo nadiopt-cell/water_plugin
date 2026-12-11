@@ -127,7 +127,7 @@ def _zone_mask(classes: np.ndarray, mask: Optional[np.ndarray]) -> np.ndarray:
         return np.ones(classes.shape, dtype=bool)
     mask = np.asarray(mask).astype(bool)
     if mask.shape != classes.shape:
-        raise ValueError("Маска не совпадает по размеру с окном")
+        raise ValueError("Mask size does not match the window")
     return mask
 
 
@@ -155,9 +155,9 @@ def class_areas(
     """
     classes = np.asarray(classes)
     if classes.ndim != 2:
-        raise ValueError("Ожидался двумерный массив классов")
+        raise ValueError("Expected a 2-D array of classes")
     if row_areas.shape[0] != classes.shape[0]:
-        raise ValueError("Число площадей строк не совпадает с высотой окна")
+        raise ValueError("Row area count does not match the window height")
 
     # row_areas — площадь одного пикселя строки, поэтому просто раскидываем по строкам.
     weights = np.broadcast_to(np.asarray(row_areas, dtype=float)[:, None], classes.shape)
@@ -218,7 +218,7 @@ def _gdal():
     try:
         from osgeo import gdal
     except ImportError as exc:  # pragma: no cover - зависит от окружения
-        raise RuntimeError("Не найден GDAL (osgeo). Запустите внутри QGIS.") from exc
+        raise RuntimeError("GDAL (osgeo) not found. Run inside QGIS.") from exc
     return gdal
 
 
@@ -263,9 +263,9 @@ def read_window(source, west: float, south: float, east: float, north: float):
         dataset = source if hasattr(source, "GetRasterBand") else gdal.Open(str(source))
     except (RuntimeError, OSError) as exc:
         # GDAL может быть настроен на исключения (gdal.UseExceptions)
-        raise ValueError(f"Не удалось открыть растр: {source}") from exc
+        raise ValueError(f"Could not open the raster: {source}") from exc
     if dataset is None:
-        raise ValueError(f"Не удалось открыть растр: {source}")
+        raise ValueError(f"Could not open the raster: {source}")
 
     transform = dataset.GetGeoTransform()
     inverse = gdal.InvGeoTransform(transform)
@@ -307,7 +307,7 @@ def geometry_bounds(wkt: str) -> Tuple[float, float, float, float]:
 
     geometry = ogr.CreateGeometryFromWkt(wkt)
     if geometry is None:
-        raise ValueError("Не удалось разобрать WKT полигона")
+        raise ValueError("Could not parse the polygon WKT")
     return geometry.GetEnvelope()  # (minX, maxX, minY, maxY)
 
 
@@ -321,7 +321,7 @@ def _polygon_path(wkt: str, path: str = "/vsimem/gsw_stats_polygon.geojson") -> 
 
     geometry = ogr.CreateGeometryFromWkt(wkt)
     if geometry is None:
-        raise ValueError("Не удалось разобрать WKT полигона")
+        raise ValueError("Could not parse the polygon WKT")
 
     srs = osr.SpatialReference()
     srs.ImportFromEPSG(4326)

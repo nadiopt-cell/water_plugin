@@ -84,7 +84,7 @@ def main() -> int:
 
     translations = list((PLUGIN_DIR / "i18n").glob("*.qm"))
     if not translations:
-        print("переводы: .qm нет — интерфейс будет русским (см. i18n/gsw_tools.pro)")
+        print("переводы: .qm нет — интерфейс на английском, русский перевод см. i18n/gsw_tools.pro")
     return 0
 
 
