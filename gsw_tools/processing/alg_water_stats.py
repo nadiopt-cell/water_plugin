@@ -34,32 +34,12 @@ from qgis.core import (
     QgsRectangle,
 )
 
-from ..core import download, mosaic, stats
-from ..core.constants import (
-    CACHE_DIR_NAME,
-    LAYERS,
-    MAX_TILES_WITHOUT_CONFIRM,
-    VERSIONS,
-)
+from ..core import download, mosaic, pipeline
+from ..core.constants import CACHE_DIR_NAME, MAX_TILES_WITHOUT_CONFIRM, VERSIONS
+from ..core.pipeline import METRIC_FIELDS
 from ..core.tiles import tile_url, tiles_for_bbox
 
 CRS_WGS84 = "EPSG:4326"
-
-#: Порядок и подписи числовых атрибутов результата (имена ≤ 10 символов для SHP).
-METRIC_FIELDS: Tuple[Tuple[str, str], ...] = (
-    ("total_km2", "Площадь зоны, км²"),
-    ("water_km2", "Вода всего, км²"),
-    ("water_pct", "Доля воды, %"),
-    ("perm_km2", "Постоянная вода, км²"),
-    ("seas_km2", "Сезонная вода, км²"),
-    ("ephem_km2", "Эпизодическая вода, км²"),
-    ("new_km2", "Новая вода, км²"),
-    ("lost_km2", "Потерянная вода, км²"),
-    ("s2p_km2", "Сезонная → постоянная, км²"),
-    ("p2s_km2", "Постоянная → сезонная, км²"),
-    ("maxext_km2", "Максимальная площадь воды, км²"),
-)
-
 
 class WaterStatsAlgorithm(QgsProcessingAlgorithm):
     """Площади воды по полигонам."""
@@ -239,64 +219,29 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
         context_manager = mosaic.network_config() if mode == self.MODE_VSICURL else nullcontext()
 
         with context_manager:
-            datasets = self._open_datasets(
-                tiles, needed, version, mode, cache_dir, feedback
-            )
+            datasets = pipeline.open_datasets(tiles, needed, version, mode, cache_dir, feedback)
             if "transitions" not in datasets:
                 raise QgsProcessingException(
                     self.tr("Не удалось получить слой transitions: нет доступных тайлов")
                 )
 
             fields, sink, sink_id = self._prepare_output(parameters, context, source, id_field)
-            rows: List[Dict[str, object]] = []
+            features = [(item["feature_id"], item["wkt"], item["bbox"]) for item in geometries]
+            rows = pipeline.zone_rows(
+                datasets, features, feedback=feedback, progress_start=30.0, progress_span=60.0
+            )
 
-            total = len(geometries)
-            for index, item in enumerate(geometries):
-                if feedback.isCanceled():
-                    break
-                wkt = item["wkt"]
-                bbox = item["bbox"]
-                result = stats.zonal_stats(datasets["transitions"], wkt, bbox)
-                max_extent = (
-                    stats.extent_km2(datasets["extent"], wkt, bbox)
-                    if "extent" in datasets
-                    else None
-                )
-
+            for row, item in zip(rows, geometries):
                 feature = QgsFeature(fields)
                 feature.setGeometry(item["geometry"])
-                feature_id = item["feature_id"]
                 if id_field:
-                    feature.setAttribute("feature_id", str(feature_id))
+                    feature.setAttribute("feature_id", str(row.get("feature_id", "")))
                 for name, _label in METRIC_FIELDS:
-                    if name == "maxext_km2":
-                        value = max_extent if max_extent is not None else None
-                    elif name in ("total_km2", "water_km2", "water_pct"):
-                        value = {
-                            "total_km2": result.zone_km2,
-                            "water_km2": result.water_km2,
-                            "water_pct": result.water_pct,
-                        }[name]
-                    else:
-                        value = result.groups.get(name, 0.0)
-                    if value is not None:
-                        feature.setAttribute(name, float(value))
-
+                    value = row.get(name)
+                    if value is None:
+                        continue
+                    feature.setAttribute(name, float(value))
                 sink.addFeature(feature)
-                rows.append(
-                    {
-                        "feature_id": feature_id,
-                        "total_km2": round(result.zone_km2, 4),
-                        "water_km2": round(result.water_km2, 4),
-                        "water_pct": round(result.water_pct, 2),
-                        **{
-                            name: round(result.groups.get(name, 0.0), 4)
-                            for name in result.groups
-                        },
-                        "maxext_km2": round(max_extent, 4) if max_extent is not None else "",
-                    }
-                )
-                feedback.setProgress(int((index + 1) / total * 90) + 5)
 
         csv_path = self._write_csv(parameters, context, rows, feedback)
         feedback.setProgress(100)
@@ -338,51 +283,6 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
                 }
             )
         return items
-
-    def _open_datasets(
-        self,
-        tiles: Sequence,
-        layers: Sequence[str],
-        version,
-        mode: int,
-        cache_dir: Path,
-        feedback,
-    ) -> Dict[str, object]:
-        datasets: Dict[str, object] = {}
-        if mode == self.MODE_DOWNLOAD:
-            results = download.fetch_tiles(
-                tiles, layers, cache_dir, version, feedback=feedback, progress_span=30.0
-            )
-            grouped = download.group_paths(results)
-            for layer_key in layers:
-                paths = grouped.get(layer_key) or []
-                if not paths:
-                    feedback.pushWarning(
-                        self.tr("Слой «{name}»: тайлов с данными нет").format(
-                            name=LAYERS[layer_key].name_ru
-                        )
-                    )
-                    continue
-                datasets[layer_key] = mosaic.open_vrt(paths)
-        else:
-            for layer_key in layers:
-                urls = []
-                for tile in tiles:
-                    url = mosaic.vsicurl_url(tile_url(tile, layer_key, version))
-                    try:
-                        if download.remote_size(url) is not None:
-                            urls.append(url)
-                    except download.DownloadError as exc:
-                        feedback.pushWarning(str(exc))
-                if urls:
-                    datasets[layer_key] = mosaic.open_vrt(urls)
-                else:
-                    feedback.pushWarning(
-                        self.tr("Слой «{name}»: тайлов с данными нет").format(
-                            name=LAYERS[layer_key].name_ru
-                        )
-                    )
-        return datasets
 
     def _prepare_output(self, parameters, context, source, id_field: str):
         fields = QgsFields()

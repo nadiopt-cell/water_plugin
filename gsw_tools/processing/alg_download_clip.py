@@ -15,9 +15,6 @@ from typing import List, Optional, Sequence, Tuple
 from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import (
     QgsApplication,
-    QgsCoordinateReferenceSystem,
-    QgsCoordinateTransform,
-    QgsGeometry,
     QgsProcessing,
     QgsProcessingAlgorithm,
     QgsProcessingException,
@@ -26,22 +23,22 @@ from qgis.core import (
     QgsProcessingParameterExtent,
     QgsProcessingParameterFeatureSource,
     QgsProcessingParameterFile,
+    QgsProcessingOutputMultipleLayers,
     QgsProcessingParameterFolderDestination,
     QgsProject,
     QgsRasterLayer,
-    QgsRectangle,
 )
 
-from ..core import download, mosaic, styles
+from ..core import aoi as aoi_module
+from ..core import download, mosaic, pipeline, styles
 from ..core.constants import (
     CACHE_DIR_NAME,
     LAYERS,
     LAYER_KEYS,
     MAX_TILES_WITHOUT_CONFIRM,
-    NODATA,
     VERSIONS,
 )
-from ..core.tiles import tile_url, tiles_for_bbox
+from ..core.tiles import tiles_for_bbox
 
 CRS_WGS84 = "EPSG:4326"
 
@@ -59,6 +56,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
     OUTPUT_DIR = "OUTPUT_DIR"
     LOAD = "LOAD"
     ALLOW_LARGE = "ALLOW_LARGE"
+    OUTPUT_LAYERS = "OUTPUT_LAYERS"
 
     MODE_DOWNLOAD = 0
     MODE_VSICURL = 1
@@ -167,6 +165,11 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
                 defaultValue=True,
             )
         )
+        self.addOutput(
+            QgsProcessingOutputMultipleLayers(
+                self.OUTPUT_LAYERS, self.tr("Созданные слои")
+            )
+        )
         self.addParameter(
             QgsProcessingParameterBoolean(
                 self.ALLOW_LARGE,
@@ -203,16 +206,14 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         out_dir = Path(self.parameterAsString(parameters, self.OUTPUT_DIR, context))
         out_dir.mkdir(parents=True, exist_ok=True)
 
-        rect, cutline_wkt, aoi_name = self._resolve_aoi(parameters, context)
-        if rect is None or rect.isEmpty():
+        aoi = self._resolve_aoi(parameters, context)
+        if aoi is None:
             raise QgsProcessingException(
                 self.tr("Не задана область интереса: укажите слой или экстент")
             )
 
         try:
-            tiles = tiles_for_bbox(
-                rect.xMinimum(), rect.yMinimum(), rect.xMaximum(), rect.yMaximum(), version
-            )
+            tiles = tiles_for_bbox(*aoi.bbox, version)
         except ValueError as exc:
             raise QgsProcessingException(str(exc)) from exc
 
@@ -235,48 +236,30 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
                 self.tr("Большая загрузка: ~{size}").format(size=download.human_mb(estimated_mb))
             )
 
-        aoi_name = self._sanitize(aoi_name)
+        aoi_name = self._sanitize(aoi.name)
 
         try:
-            if mode == self.MODE_DOWNLOAD:
-                results = download.fetch_tiles(
-                    tiles,
-                    layer_keys,
-                    cache_dir,
-                    version,
-                    feedback=feedback,
-                    progress_start=0.0,
-                    progress_span=70.0,
-                )
-                sources = download.group_paths(results)
-                missing = sum(1 for item in results if item.status == download.STATUS_MISSING)
-                failed = sum(1 for item in results if item.status == download.STATUS_FAILED)
-                if missing:
-                    feedback.pushInfo(
-                        self.tr("Пропущено тайлов без данных: {count}").format(count=missing)
-                    )
-                if failed:
-                    feedback.pushWarning(
-                        self.tr("Не удалось скачать тайлов: {count}").format(count=failed)
-                    )
-            else:
-                sources = self._vsicurl_sources(tiles, layer_keys, version, feedback)
-
-            written = self._build_layers(
-                sources=sources,
-                layer_keys=layer_keys,
-                out_dir=out_dir,
-                aoi_name=aoi_name,
-                bbox=(
-                    rect.xMinimum(),
-                    rect.yMinimum(),
-                    rect.xMaximum(),
-                    rect.yMaximum(),
-                ),
-                cutline_wkt=cutline_wkt if clip else None,
-                network=(mode == self.MODE_VSICURL),
-                progress_start=70.0 if mode == self.MODE_DOWNLOAD else 20.0,
+            sources = pipeline.fetch_sources(
+                tiles,
+                layer_keys,
+                version,
+                mode,
+                cache_dir,
                 feedback=feedback,
+                progress_start=0.0,
+                progress_span=60.0,
+            )
+            written = pipeline.build_layers(
+                sources,
+                layer_keys,
+                out_dir,
+                aoi.bbox,
+                cutline_wkt=aoi.wkt if clip else None,
+                aoi_name=aoi_name,
+                network=(mode == self.MODE_VSICURL),
+                feedback=feedback,
+                progress_start=60.0,
+                progress_span=40.0,
             )
         except (download.DownloadCanceled, mosaic.MosaicCanceled):
             if feedback.isCanceled():
@@ -295,115 +278,28 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
             )
 
         feedback.setProgress(100)
-        return {self.OUTPUT_DIR: str(out_dir)}
+        return {
+            self.OUTPUT_DIR: str(out_dir),
+            self.OUTPUT_LAYERS: [str(path) for path, _key in written],
+        }
 
     # ------------------------------------------------------------------
     # вспомогательные методы
     # ------------------------------------------------------------------
 
-    def _resolve_aoi(
-        self, parameters, context
-    ) -> Tuple[Optional[QgsRectangle], Optional[str], str]:
-        """Возвращает bbox AOI в EPSG:4326 и (если есть) WKT контура."""
-        crs_4326 = QgsCoordinateReferenceSystem(CRS_WGS84)
+    def _resolve_aoi(self, parameters, context) -> Optional[aoi_module.Aoi]:
+        """Область интереса: слой или экстент, всегда в EPSG:4326."""
+        clip = self.parameterAsBool(parameters, self.CLIP, context)
 
         source = self.parameterAsSource(parameters, self.AOI, context)
         if source is not None:
-            transform = QgsCoordinateTransform(
-                source.sourceCrs(), crs_4326, context.transformContext()
-            )
-            rect = QgsRectangle()
-            geometries: List[QgsGeometry] = []
-            for feature in source.getFeatures():
-                geometry = feature.geometry()
-                if geometry is None or geometry.isEmpty():
-                    continue
-                geometry = QgsGeometry(geometry)
-                geometry.transform(transform)
-                rect.combineExtentWith(geometry.boundingBox())
-                if self.parameterAsBool(parameters, self.CLIP, context):
-                    if geometry.isMultipart():
-                        geometries.extend(geometry.asGeometryCollection())
-                    else:
-                        geometries.append(geometry)
-            if rect.isEmpty():
-                return None, None, "aoi"
-            union = QgsGeometry.unaryUnion(geometries) if geometries else None
-            wkt = union.asWkt() if union is not None and not union.isEmpty() else None
-            underlying = source.source() if hasattr(source, "source") else None
-            name = getattr(underlying, "name", lambda: "")() if underlying is not None else ""
-            return rect, wkt, name or "aoi"
+            result = aoi_module.from_source(source, context.transformContext(), clip)
+            if result is not None:
+                return result
 
         extent = self.parameterAsExtent(parameters, self.EXTENT, context)
-        if extent is None or extent.isEmpty():
-            return None, None, "aoi"
         extent_crs = self.parameterAsExtentCrs(parameters, self.EXTENT, context)
-        if extent_crs.isValid() and extent_crs.authid() != CRS_WGS84:
-            extent = QgsCoordinateTransform(
-                extent_crs, crs_4326, context.transformContext()
-            ).transformBoundingBox(extent)
-        return extent, None, "aoi"
-
-    def _vsicurl_sources(self, tiles, layer_keys, version, feedback) -> dict:
-        """Формирует /vsicurl/-адреса, пропуская отсутствующие тайлы."""
-        sources: dict = {}
-        total = max(1, len(tiles) * len(layer_keys))
-        done = 0
-        with mosaic.network_config():
-            for layer_key in layer_keys:
-                for tile in tiles:
-                    url = mosaic.vsicurl_url(tile_url(tile, layer_key, version))
-                    try:
-                        available = download.remote_size(url) is not None
-                    except download.DownloadError as exc:
-                        feedback.pushWarning(str(exc))
-                        available = False
-                    if available:
-                        sources.setdefault(layer_key, []).append(url)
-                    done += 1
-                    feedback.setProgress(int(done / total * 20))
-        return sources
-
-    def _build_layers(
-        self,
-        sources: dict,
-        layer_keys: Sequence[str],
-        out_dir: Path,
-        aoi_name: str,
-        bbox: Tuple[float, float, float, float],
-        cutline_wkt: Optional[str],
-        network: bool,
-        progress_start: float,
-        feedback,
-    ) -> List[Tuple[Path, str]]:
-        written: List[Tuple[Path, str]] = []
-        step = 75.0 / max(1, len(layer_keys))
-        context_manager = mosaic.network_config() if network else nullcontext()
-
-        with context_manager:
-            for index, layer_key in enumerate(layer_keys):
-                layer_sources = sources.get(layer_key, [])
-                if not layer_sources:
-                    feedback.pushWarning(
-                        self.tr("Слой «{name}»: тайлов с данными не найдено").format(
-                            name=LAYERS[layer_key].name_ru
-                        )
-                    )
-                    continue
-                out_path = out_dir / f"gsw_{layer_key}_{aoi_name}.tif"
-                mosaic.build_mosaic(
-                    layer_sources,
-                    out_path,
-                    bbox,
-                    cutline_wkt=cutline_wkt,
-                    nodata=NODATA,
-                    feedback=feedback,
-                    progress_start=progress_start + index * step,
-                    progress_span=step,
-                )
-                written.append((out_path, layer_key))
-                feedback.pushInfo(self.tr("Готово: {path}").format(path=out_path))
-        return written
+        return aoi_module.from_extent(extent, extent_crs, context.transformContext())
 
     def _load_results(self, written: Sequence[Tuple[Path, str]], feedback) -> None:
         for path, layer_key in written:

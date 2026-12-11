@@ -9,6 +9,7 @@ from qgis.PyQt.QtCore import QCoreApplication, QLocale, QTranslator
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
 
+from .gui.compat import DOCK_RIGHT_AREA
 from .gui.dock import GswDockWidget
 from .processing.provider import GswProcessingProvider
 
@@ -39,7 +40,7 @@ class GswPlugin:
         QgsApplication.processingRegistry().addProvider(self.provider)
 
         self.dock = GswDockWidget(self.iface, self.iface.mainWindow())
-        self.iface.addDockWidget(_default_dock_area(), self.dock)
+        self.iface.addDockWidget(DOCK_RIGHT_AREA, self.dock)
 
     def unload(self) -> None:
         if self.action is not None:
@@ -81,10 +82,3 @@ class GswPlugin:
         if self._translator is not None:
             QCoreApplication.removeTranslator(self._translator)
             self._translator = None
-
-
-def _default_dock_area():
-    """Область панели по умолчанию (справа)."""
-    from qgis.PyQt.QtCore import Qt
-
-    return Qt.DockWidgetArea.RightDockWidgetArea
