@@ -70,13 +70,16 @@ class GswPlugin:
     def _install_translator(self) -> None:
         """Подхватывает перевод из i18n, если он собран (``.qm``)."""
         locale = QLocale().name()
-        qm = PLUGIN_DIR / "i18n" / f"gsw_tools_{locale}.qm"
-        if not qm.exists():
-            return
-        translator = QTranslator()
-        if translator.load(str(qm)):
-            QCoreApplication.installTranslator(translator)
-            self._translator = translator
+        candidates = [locale, locale.split("_")[0]]
+        for name in candidates:
+            qm = PLUGIN_DIR / "i18n" / f"gsw_tools_{name}.qm"
+            if not qm.exists():
+                continue
+            translator = QTranslator()
+            if translator.load(str(qm)):
+                QCoreApplication.installTranslator(translator)
+                self._translator = translator
+                return
 
     def _remove_translator(self) -> None:
         if self._translator is not None:

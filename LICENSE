@@ -1,0 +1,27 @@
+GSW Tools — QGIS plugin for JRC Global Surface Water
+Copyright (C) 2026 nadiopt
+
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 2 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License along
+with this program; if not, write to the Free Software Foundation, Inc.,
+51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
+Full text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+---
+
+Surface water data: EC JRC / Google, Global Surface Water V1.5 (1984-2024).
+Pekel, J.-F., Cottam, A., Gorelick, N., Belward, A.S. (2016).
+High-resolution mapping of global surface water and its long-term changes.
+Nature 540, 418-422. https://doi.org/10.1038/nature20584
+Data are produced under the Copernicus Programme and provided free of charge;
+publications must include the attribution "Source: EC JRC/Google".
