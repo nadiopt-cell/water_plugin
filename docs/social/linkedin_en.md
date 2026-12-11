@@ -4,7 +4,7 @@ That's what the JRC Global Surface Water dataset shows when you look at it prope
 
 The catch is the format: 10° × 10° tiles, 40,000 × 40,000 pixels each, hundreds of megabytes per layer. Downloading, mosaicking, clipping by your own AOI without breaking the pixel grid, and then computing areas correctly is an evening of work — every time.
 
-So I built **GSW Tools**, a free QGIS plugin (GPL-2.0-or-later, QGIS 3.28+, Qt5/Qt6):
+So I built GSW Tools, a free QGIS plugin (GPL-2.0-or-later, QGIS 3.28+, Qt5/Qt6):
 
 - AOI from the map extent, selected features or a drawn rectangle;
 - resumable tile cache (HTTP Range, `.part` files) or streaming via `/vsicurl/` with no full download;
@@ -13,12 +13,12 @@ So I built **GSW Tools**, a free QGIS plugin (GPL-2.0-or-later, QGIS 3.28+, Qt5/
 - a dock panel with background tasks, progress and cancel, table and chart, CSV/PNG export;
 - the same operations as Processing algorithms, usable in models and from `qgis_process`.
 
-**Example: Toktogul Reservoir, Naryn River, Kyrgyzstan.**
+Example: Toktogul Reservoir, Naryn River, Kyrgyzstan.
 Maximum water area 301 km². 67% permanent, 15% seasonal, 14% lost. The yellow and pink ring around the basin is the drawdown zone: 75 km², a quarter of the maximum area, flooded and exposed every year.
 
 For contrast, the Kama Reservoir is 98% permanent water with 0.3% lost — stable and, frankly, boring.
 
-**Validation:** on 24 OSM polygons of the Kama Reservoir, areas computed by the plugin differ from the independent OSM `area_km2` attribute by 0.95% on average (max 1.26%).
+Validation: on 24 OSM polygons of the Kama Reservoir, areas computed by the plugin differ from the independent OSM `area_km2` attribute by 0.95% on average (max 1.26%).
 
 Install: download `gsw_tools.zip` from the release and use *Plugins → Manage and Install Plugins → Install from ZIP*. Nothing else to install.
 
