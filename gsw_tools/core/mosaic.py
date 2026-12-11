@@ -7,12 +7,12 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator, Optional, Sequence, Tuple
 
 from .constants import DATASET_CRS, NODATA, PIXEL_SIZE_DEG
-from .feedback import is_canceled, report, push_info
+from .feedback import is_canceled, push_info, report
 
 #: Опции создания выходного GeoTIFF.
 CREATION_OPTIONS = ["TILED=YES", "COMPRESS=DEFLATE", "PREDICTOR=2", "BIGTIFF=IF_SAFER"]
@@ -120,9 +120,9 @@ def _warp_callback(feedback, start: float, span: float):
 def build_mosaic(
     sources: Sequence[str],
     out_path: Path,
-    bbox: Tuple[float, float, float, float],
+    bbox: tuple[float, float, float, float],
     *,
-    cutline_wkt: Optional[str] = None,
+    cutline_wkt: str | None = None,
     nodata: int = NODATA,
     resolution: float = PIXEL_SIZE_DEG,
     feedback=None,
@@ -163,7 +163,7 @@ def build_mosaic(
         "callback": _warp_callback(feedback, progress_start, progress_span),
     }
 
-    cutline_path: Optional[str] = None
+    cutline_path: str | None = None
     try:
         if cutline_wkt:
             cutline_path = _write_cutline(cutline_wkt)
@@ -191,7 +191,7 @@ def build_mosaic(
     return out_path
 
 
-def mosaic_extent(tiles_bounds: Sequence[Tuple[float, float, float, float]]) -> Optional[Tuple]:
+def mosaic_extent(tiles_bounds: Sequence[tuple[float, float, float, float]]) -> tuple | None:
     """Объединяет границы тайлов в один bbox ``(west, south, east, north)``."""
     if not tiles_bounds:
         return None

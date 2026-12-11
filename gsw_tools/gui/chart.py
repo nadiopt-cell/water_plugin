@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from qgis.PyQt.QtWidgets import QLabel, QVBoxLayout, QWidget
 
@@ -37,7 +37,7 @@ except ImportError:  # pragma: no cover
 class BarChartWidget(QWidget):
     """Простая столбчатая диаграмма с подписями категорий."""
 
-    def __init__(self, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._layout = QVBoxLayout(self)
         self._layout.setContentsMargins(0, 0, 0, 0)

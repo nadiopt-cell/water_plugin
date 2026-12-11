@@ -8,11 +8,10 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Sequence
 from contextlib import nullcontext
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
 
-from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import (
     QgsApplication,
     QgsCoordinateReferenceSystem,
@@ -33,6 +32,7 @@ from qgis.core import (
     QgsProcessingParameterFileDestination,
     QgsRectangle,
 )
+from qgis.PyQt.QtCore import QCoreApplication
 
 from ..core import download, mosaic, pipeline
 from ..core.constants import CACHE_DIR_NAME, MAX_TILES_WITHOUT_CONFIRM, VERSIONS
@@ -70,7 +70,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
     def groupId(self) -> str:  # noqa: N802
         return "analysis"
 
-    def createInstance(self) -> "WaterStatsAlgorithm":
+    def createInstance(self) -> WaterStatsAlgorithm:
         return WaterStatsAlgorithm()
 
     def tr(self, message: str) -> str:
@@ -250,13 +250,13 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
     # вспомогательные методы
     # ------------------------------------------------------------------
 
-    def _collect_geometries(self, source, context, id_field: str = "") -> List[dict]:
+    def _collect_geometries(self, source, context, id_field: str = "") -> list[dict]:
         crs_4326 = QgsCoordinateReferenceSystem(CRS_WGS84)
         transform = QgsCoordinateTransform(
             source.sourceCrs(), crs_4326, context.transformContext()
         )
         id_index = source.fields().lookupField(id_field) if id_field else -1
-        items: List[dict] = []
+        items: list[dict] = []
         for feature in source.getFeatures():
             geometry = feature.geometry()
             if geometry is None or geometry.isEmpty():
@@ -304,7 +304,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
             raise QgsProcessingException(self.tr("Could not create the output layer"))
         return fields, sink, sink_id
 
-    def _write_csv(self, parameters, context, rows: Sequence[dict], feedback) -> Optional[str]:
+    def _write_csv(self, parameters, context, rows: Sequence[dict], feedback) -> str | None:
         path = self.parameterAsString(parameters, self.CSV, context)
         if not path:
             return None

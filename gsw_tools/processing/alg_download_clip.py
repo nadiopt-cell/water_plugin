@@ -8,10 +8,9 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Optional, Sequence, Tuple
 
-from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import (
     QgsApplication,
     QgsProcessing,
@@ -19,21 +18,22 @@ from qgis.core import (
     QgsProcessingContext,
     QgsProcessingException,
     QgsProcessingLayerPostProcessorInterface,
+    QgsProcessingOutputMultipleLayers,
     QgsProcessingParameterBoolean,
     QgsProcessingParameterEnum,
     QgsProcessingParameterExtent,
     QgsProcessingParameterFeatureSource,
     QgsProcessingParameterFile,
-    QgsProcessingOutputMultipleLayers,
     QgsProcessingParameterFolderDestination,
 )
+from qgis.PyQt.QtCore import QCoreApplication
 
 from ..core import aoi as aoi_module
 from ..core import download, mosaic, pipeline, styles
 from ..core.constants import (
     CACHE_DIR_NAME,
-    LAYERS,
     LAYER_KEYS,
+    LAYERS,
     MAX_TILES_WITHOUT_CONFIRM,
     VERSIONS,
 )
@@ -51,8 +51,15 @@ class _StylePostProcessor(QgsProcessingLayerPostProcessorInterface):
         self._layer_key = layer_key
 
     def postProcessLayer(self, layer, context, feedback) -> None:  # noqa: N802
-        if layer is not None and layer.isValid():
-            styles.apply_to_layer(layer, self._layer_key)
+        if layer is None or not layer.isValid():
+            return
+        if not styles.apply_to_layer(layer, self._layer_key):
+            feedback.pushInfo(
+                QCoreApplication.translate(
+                    "DownloadClipAlgorithm",
+                    "Raster layer opened without custom styling",
+                )
+            )
 
 
 class DownloadClipAlgorithm(QgsProcessingAlgorithm):
@@ -85,7 +92,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
     def groupId(self) -> str:  # noqa: N802 - имя требуется QGIS
         return "download"
 
-    def createInstance(self) -> "DownloadClipAlgorithm":
+    def createInstance(self) -> DownloadClipAlgorithm:
         return DownloadClipAlgorithm()
 
     def tr(self, message: str) -> str:
@@ -295,7 +302,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
     # вспомогательные методы
     # ------------------------------------------------------------------
 
-    def _resolve_aoi(self, parameters, context) -> Optional[aoi_module.Aoi]:
+    def _resolve_aoi(self, parameters, context) -> aoi_module.Aoi | None:
         """Область интереса: слой или экстент, всегда в EPSG:4326."""
         clip = self.parameterAsBool(parameters, self.CLIP, context)
 
@@ -310,7 +317,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         return aoi_module.from_extent(extent, extent_crs, context.transformContext())
 
     def _load_results(
-        self, written: Sequence[Tuple[Path, str]], context: QgsProcessingContext
+        self, written: Sequence[tuple[Path, str]], context: QgsProcessingContext
     ) -> None:
         """Просит QGIS загрузить результат в главном потоке.
 

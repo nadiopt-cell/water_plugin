@@ -104,7 +104,7 @@ def main() -> int:
 
     lines: list[str] = []
     lines.append("# GSW Tools — исходный код для ревью\n")
-    lines.append(f"- Версия: 0.1.0")
+    lines.append("- Версия: 0.1.0")
     lines.append(f"- Коммит: `{git_commit()}`")
     lines.append(f"- Дата: {date.today().isoformat()}")
     lines.append(f"- Файлов: {len(contents)}")

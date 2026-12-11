@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Tuple
 
 #: Сторона тайла, градусы.
 TILE_SIZE_DEG = 10.0
@@ -86,7 +85,7 @@ V1_4_2021 = DatasetVersion(
     compression="LZW",
 )
 
-VERSIONS: Dict[str, DatasetVersion] = {v.key: v for v in (V1_5_2024, V1_4_2021)}
+VERSIONS: dict[str, DatasetVersion] = {v.key: v for v in (V1_5_2024, V1_4_2021)}
 
 DEFAULT_VERSION = V1_5_2024
 
@@ -109,7 +108,7 @@ class LayerInfo:
     description_en: str = ""
 
 
-LAYERS: Dict[str, LayerInfo] = {
+LAYERS: dict[str, LayerInfo] = {
     "occurrence": LayerInfo(
         key="occurrence",
         name_ru="Повторяемость воды",
@@ -181,7 +180,7 @@ LAYERS: Dict[str, LayerInfo] = {
     ),
 }
 
-LAYER_KEYS: Tuple[str, ...] = tuple(LAYERS)
+LAYER_KEYS: tuple[str, ...] = tuple(LAYERS)
 
 
 @dataclass(frozen=True)
@@ -195,7 +194,7 @@ class TransitionClass:
 
 
 #: Официальная таблица классов (GEE ``JRC/GSW1_4/GlobalSurfaceWater`` и ``transitions.qml`` JRC).
-TRANSITIONS: Dict[int, TransitionClass] = {
+TRANSITIONS: dict[int, TransitionClass] = {
     0: TransitionClass(0, "Not water", "Нет воды", "#ffffff"),
     1: TransitionClass(1, "Permanent", "Постоянная", "#0000dd"),
     2: TransitionClass(2, "New permanent", "Новая постоянная", "#22b14c"),

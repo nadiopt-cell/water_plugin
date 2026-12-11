@@ -11,9 +11,10 @@ import os
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable
 
 from .constants import DEFAULT_VERSION, LAYERS, MAX_TILES_WITHOUT_CONFIRM, DatasetVersion
 from .feedback import is_canceled as _is_canceled
@@ -67,7 +68,7 @@ class TileFetchResult:
 
     tile: Tile
     layer: str
-    path: Optional[Path]
+    path: Path | None
     status: str
     size: int = 0
     message: str = ""
@@ -119,7 +120,7 @@ def needs_confirmation(tile_count: int) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def remote_size(url: str, timeout: float = CONNECT_TIMEOUT) -> Optional[int]:
+def remote_size(url: str, timeout: float = CONNECT_TIMEOUT) -> int | None:
     """Размер файла в хранилище или ``None``, если файла нет."""
     request = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
     try:
@@ -134,9 +135,9 @@ def remote_size(url: str, timeout: float = CONNECT_TIMEOUT) -> Optional[int]:
         raise DownloadError(f"Could not request {url}: {exc}") from exc
 
 
-def _remote_size_with_retry(url: str, timeout: float, retries: int) -> Optional[int]:
+def _remote_size_with_retry(url: str, timeout: float, retries: int) -> int | None:
     """Размер тайла с повторами: HEAD тоже может отвалиться по сети."""
-    last_error: Optional[DownloadError] = None
+    last_error: DownloadError | None = None
     for attempt in range(retries + 1):
         try:
             return remote_size(url, timeout=timeout)
@@ -155,8 +156,8 @@ def download_tile(
     *,
     timeout: float = CONNECT_TIMEOUT,
     retries: int = MAX_RETRIES,
-    progress: Optional[Callable[[float], None]] = None,
-    should_cancel: Optional[Callable[[], bool]] = None,
+    progress: Callable[[float], None] | None = None,
+    should_cancel: Callable[[], bool] | None = None,
 ) -> DownloadOutcome:
     """Скачивает тайл в ``dest`` с докачкой и повторами.
 
@@ -259,11 +260,11 @@ def fetch_tiles(
     feedback=None,
     progress_start: float = 0.0,
     progress_span: float = 100.0,
-) -> List[TileFetchResult]:
+) -> list[TileFetchResult]:
     """Скачивает все тайлы всех слоёв в кэш, сообщая прогресс в ``feedback``."""
     total = max(1, len(tiles) * len(layers))
     done = 0
-    results: List[TileFetchResult] = []
+    results: list[TileFetchResult] = []
 
     for layer in layers:
         for tile in tiles:
@@ -311,9 +312,9 @@ def fetch_tiles(
     return results
 
 
-def group_paths(results: Sequence[TileFetchResult]) -> Dict[str, List[Path]]:
+def group_paths(results: Sequence[TileFetchResult]) -> dict[str, list[Path]]:
     """Группирует успешно полученные тайлы по слою."""
-    grouped: Dict[str, List[Path]] = {}
+    grouped: dict[str, list[Path]] = {}
     for result in results:
         if result.ok and result.path is not None:
             grouped.setdefault(result.layer, []).append(result.path)

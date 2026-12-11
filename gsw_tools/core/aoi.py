@@ -6,8 +6,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable, List, Optional, Tuple
 
 from qgis.core import (
     QgsCoordinateReferenceSystem,
@@ -24,9 +24,9 @@ class Aoi:
     """Область интереса в EPSG:4326."""
 
     #: ``(west, south, east, north)``
-    bbox: Tuple[float, float, float, float]
+    bbox: tuple[float, float, float, float]
     #: WKT контура для обрезки (``None`` — обрезать только по bbox).
-    wkt: Optional[str] = None
+    wkt: str | None = None
     #: Человекочитаемое имя (имя слоя, ``aoi`` и т. п.).
     name: str = "aoi"
 
@@ -68,10 +68,10 @@ def from_geometries(
     transform_context=None,
     clip: bool = True,
     name: str = "aoi",
-) -> Optional[Aoi]:
+) -> Aoi | None:
     """Строит AOI по набору геометрий (bbox + объединённый контур)."""
     rect = QgsRectangle()
-    parts: List[QgsGeometry] = []
+    parts: list[QgsGeometry] = []
     for geometry in geometries:
         if geometry is None or geometry.isEmpty():
             continue
@@ -99,11 +99,11 @@ def from_geometries(
 
 
 def from_extent(
-    extent: Optional[QgsRectangle],
+    extent: QgsRectangle | None,
     crs=None,
     transform_context=None,
     name: str = "aoi",
-) -> Optional[Aoi]:
+) -> Aoi | None:
     """AOI из прямоугольника (экстент канвы или нарисованный)."""
     if extent is None or extent.isEmpty():
         return None
@@ -138,7 +138,7 @@ def from_source(
     source,
     transform_context=None,
     clip: bool = True,
-) -> Optional[Aoi]:
+) -> Aoi | None:
     """AOI по всем объектам источника (``QgsVectorLayer`` или Processing-источник)."""
     return from_geometries(
         (feature.geometry() for feature in source.getFeatures()),
@@ -153,7 +153,7 @@ def from_selected(
     layer,
     transform_context=None,
     clip: bool = True,
-) -> Optional[Aoi]:
+) -> Aoi | None:
     """AOI по выделенным объектам слоя."""
     return from_geometries(
         (feature.geometry() for feature in layer.selectedFeatures()),
@@ -169,7 +169,7 @@ def from_bounds(
     south: float,
     east: float,
     north: float,
-    wkt: Optional[str] = None,
+    wkt: str | None = None,
     name: str = "aoi",
 ) -> Aoi:
     """AOI из готовых координат (удобно в тестах и скриптах)."""

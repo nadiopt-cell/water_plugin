@@ -22,7 +22,6 @@ from __future__ import annotations
 import math
 import uuid
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -34,7 +33,7 @@ WGS84_E2 = WGS84_F * (2.0 - WGS84_F)
 WGS84_E = math.sqrt(WGS84_E2)
 
 #: Группы классов ``transitions`` для отчёта (ключи — имена атрибутов).
-TRANSITION_GROUPS: Dict[str, Tuple[int, ...]] = {
+TRANSITION_GROUPS: dict[str, tuple[int, ...]] = {
     "perm_km2": (1, 2, 7),
     "seas_km2": (4, 5, 8),
     "ephem_km2": (9, 10),
@@ -45,7 +44,7 @@ TRANSITION_GROUPS: Dict[str, Tuple[int, ...]] = {
 }
 
 #: Все классы воды (0 — «нет воды», 255 — нет данных).
-WATER_CODES: Tuple[int, ...] = tuple(range(1, 11))
+WATER_CODES: tuple[int, ...] = tuple(range(1, 11))
 
 
 def _antiderivative(lat_deg: float) -> float:
@@ -103,9 +102,9 @@ class ZoneStats:
     #: Площадь воды (классы 1–10), км².
     water_km2: float = 0.0
     #: Площадь по каждому коду класса, км².
-    classes: Dict[int, float] = field(default_factory=dict)
+    classes: dict[int, float] = field(default_factory=dict)
     #: Площади групп (``perm_km2`` и т. д.), км².
-    groups: Dict[str, float] = field(default_factory=dict)
+    groups: dict[str, float] = field(default_factory=dict)
     pixels: int = 0
     water_pixels: int = 0
 
@@ -122,7 +121,7 @@ class ZoneStats:
         return self.groups.get(key, 0.0) / self.zone_km2 * 100.0
 
 
-def _zone_mask(classes: np.ndarray, mask: Optional[np.ndarray]) -> np.ndarray:
+def _zone_mask(classes: np.ndarray, mask: np.ndarray | None) -> np.ndarray:
     """Пиксели, входящие в зону (полигон или всё окно)."""
     if mask is None:
         return np.ones(classes.shape, dtype=bool)
@@ -134,7 +133,7 @@ def _zone_mask(classes: np.ndarray, mask: Optional[np.ndarray]) -> np.ndarray:
 
 def _valid_mask(
     classes: np.ndarray,
-    mask: Optional[np.ndarray],
+    mask: np.ndarray | None,
     nodata: int = NODATA,
 ) -> np.ndarray:
     """Зона без пикселей NoData: по ним классы не считаются."""
@@ -144,9 +143,9 @@ def _valid_mask(
 def class_areas(
     classes: np.ndarray,
     row_areas: np.ndarray,
-    mask: Optional[np.ndarray] = None,
+    mask: np.ndarray | None = None,
     nodata: int = NODATA,
-) -> Tuple[Dict[int, float], float, int]:
+) -> tuple[dict[int, float], float, int]:
     """Площади по кодам классов внутри зоны.
 
     Площадь зоны считается по маске целиком (пиксели NoData входят в неё),
@@ -165,7 +164,7 @@ def class_areas(
     zone = _zone_mask(classes, mask)
     valid = zone & (classes != nodata)
 
-    areas: Dict[int, float] = {}
+    areas: dict[int, float] = {}
     for code in np.unique(classes[valid]):
         areas[int(code)] = float(weights[valid & (classes == code)].sum())
     return areas, float(weights[zone].sum()), int(zone.sum())
@@ -174,13 +173,13 @@ def class_areas(
 def summarize(
     classes: np.ndarray,
     row_areas: np.ndarray,
-    mask: Optional[np.ndarray] = None,
+    mask: np.ndarray | None = None,
     nodata: int = NODATA,
 ) -> ZoneStats:
     """Считает :class:`ZoneStats` по окну классов и площадям строк."""
     areas, zone_area, zone_pixels = class_areas(classes, row_areas, mask, nodata)
 
-    groups: Dict[str, float] = {}
+    groups: dict[str, float] = {}
     for name, codes in TRANSITION_GROUPS.items():
         groups[name] = float(sum(areas.get(code, 0.0) for code in codes))
 
@@ -201,7 +200,7 @@ def summarize(
 def extent_area(
     values: np.ndarray,
     row_areas: np.ndarray,
-    mask: Optional[np.ndarray] = None,
+    mask: np.ndarray | None = None,
 ) -> float:
     """Площадь «вода была хотя бы раз» по слою ``extent``, км²."""
     values = np.asarray(values)
@@ -228,7 +227,7 @@ class RasterWindow:
     """Окно растра и его геопривязка."""
 
     values: np.ndarray
-    geotransform: Tuple[float, ...]
+    geotransform: tuple[float, ...]
     nodata: float
 
     @property
@@ -302,7 +301,7 @@ def read_window(source, west: float, south: float, east: float, north: float):
     return RasterWindow(np.asarray(values), window_transform, band.GetNoDataValue())
 
 
-def geometry_bounds(wkt: str) -> Tuple[float, float, float, float]:
+def geometry_bounds(wkt: str) -> tuple[float, float, float, float]:
     """Границы геометрии ``(west, south, east, north)``."""
     from osgeo import ogr
 
@@ -313,7 +312,7 @@ def geometry_bounds(wkt: str) -> Tuple[float, float, float, float]:
     return (min_x, min_y, max_x, max_y)
 
 
-def _polygon_path(wkt: str, path: Optional[str] = None) -> str:
+def _polygon_path(wkt: str, path: str | None = None) -> str:
     """Пишет полигон в ``/vsimem`` как GeoJSON и возвращает путь."""
     gdal = _gdal()
     from osgeo import ogr, osr
@@ -363,7 +362,7 @@ def polygon_mask(wkt: str, window: RasterWindow) -> np.ndarray:
     return np.asarray(mask) > 0
 
 
-def zonal_stats(source, wkt: str, bbox: Tuple[float, float, float, float]) -> ZoneStats:
+def zonal_stats(source, wkt: str, bbox: tuple[float, float, float, float]) -> ZoneStats:
     """Статистика по полигону: окно → маска → площади с поправкой на широту."""
     window = read_window(source, *bbox)
     if window is None:
@@ -375,7 +374,7 @@ def zonal_stats(source, wkt: str, bbox: Tuple[float, float, float, float]) -> Zo
     return summarize(window.values, row_areas, mask)
 
 
-def extent_km2(source, wkt: str, bbox: Tuple[float, float, float, float]) -> float:
+def extent_km2(source, wkt: str, bbox: tuple[float, float, float, float]) -> float:
     """Площадь «вода была хотя бы раз» по слою ``extent``, км²."""
     window = read_window(source, *bbox)
     if window is None:

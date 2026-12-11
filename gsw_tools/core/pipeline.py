@@ -7,9 +7,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from contextlib import nullcontext
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
 
 from . import download, mosaic, stats
 from .constants import DEFAULT_VERSION, LAYERS, NODATA, DatasetVersion
@@ -20,7 +20,7 @@ MODE_DOWNLOAD = 0
 MODE_VSICURL = 1
 
 #: Числовые поля результата статистики: (имя атрибута, подпись).
-METRIC_FIELDS: Tuple[Tuple[str, str], ...] = (
+METRIC_FIELDS: tuple[tuple[str, str], ...] = (
     ("total_km2", "Zone area, km²"),
     ("water_km2", "Water total, km²"),
     ("water_pct", "Water share, %"),
@@ -49,7 +49,7 @@ def fetch_sources(
     feedback=None,
     progress_start: float = 0.0,
     progress_span: float = 100.0,
-) -> Dict[str, List[str]]:
+) -> dict[str, list[str]]:
     """Готовит источники для мозаики: локальные файлы из кэша или /vsicurl/-адреса."""
     if mode == MODE_DOWNLOAD:
         results = download.fetch_tiles(
@@ -98,20 +98,20 @@ def fetch_sources(
 
 
 def build_layers(
-    sources: Dict[str, List[str]],
+    sources: dict[str, list[str]],
     layers: Sequence[str],
     out_dir: Path,
-    bbox: Tuple[float, float, float, float],
-    cutline_wkt: Optional[str] = None,
+    bbox: tuple[float, float, float, float],
+    cutline_wkt: str | None = None,
     aoi_name: str = "aoi",
     network: bool = False,
     feedback=None,
     progress_start: float = 0.0,
     progress_span: float = 100.0,
     nodata: int = NODATA,
-) -> List[Tuple[Path, str]]:
+) -> list[tuple[Path, str]]:
     """Собирает по одному GeoTIFF на слой. Возвращает ``[(путь, слой)]``."""
-    written: List[Tuple[Path, str]] = []
+    written: list[tuple[Path, str]] = []
     out_dir = Path(out_dir)
     step = progress_span / max(1, len(layers))
     context_manager = mosaic.network_config() if network else nullcontext()
@@ -145,10 +145,10 @@ def open_datasets(
     mode: int = MODE_DOWNLOAD,
     cache_dir: Path = Path("."),
     feedback=None,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     """Открывает по одному VRT на слой (данные из кэша или по сети)."""
     sources = fetch_sources(tiles, layers, version, mode, cache_dir, feedback)
-    datasets: Dict[str, object] = {}
+    datasets: dict[str, object] = {}
     for layer, files in sources.items():
         if files:
             datasets[layer] = mosaic.open_vrt(files)
@@ -156,14 +156,14 @@ def open_datasets(
 
 
 def zone_rows(
-    datasets: Dict[str, object],
-    features: Sequence[Tuple[object, str, Tuple[float, float, float, float]]],
+    datasets: dict[str, object],
+    features: Sequence[tuple[object, str, tuple[float, float, float, float]]],
     feedback=None,
     progress_start: float = 0.0,
     progress_span: float = 100.0,
-) -> List[Dict[str, object]]:
+) -> list[dict[str, object]]:
     """Считает площади по списку ``(id, wkt, bbox)``."""
-    rows: List[Dict[str, object]] = []
+    rows: list[dict[str, object]] = []
     total = max(1, len(features))
     for index, (feature_id, wkt, bbox) in enumerate(features):
         if is_canceled(feedback):
@@ -172,7 +172,7 @@ def zone_rows(
         max_extent = (
             stats.extent_km2(datasets["extent"], wkt, bbox) if "extent" in datasets else None
         )
-        row: Dict[str, object] = {
+        row: dict[str, object] = {
             "feature_id": feature_id,
             "total_km2": result.zone_km2,
             "water_km2": result.water_km2,

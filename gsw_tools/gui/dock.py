@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import csv
 import re
+from contextlib import suppress
 from pathlib import Path
-from typing import Dict, List, Optional
 
 from qgis.core import (
     Qgis,
@@ -47,7 +47,7 @@ from qgis.PyQt.QtWidgets import (
 
 from ..core import styles
 from ..core.aoi import Aoi, from_extent, from_selected, to_wgs84
-from ..core.constants import CACHE_DIR_NAME, LAYERS, LAYER_KEYS, VERSIONS
+from ..core.constants import CACHE_DIR_NAME, LAYER_KEYS, LAYERS, VERSIONS
 from ..core.download import estimate_size_mb, human_mb, needs_confirmation
 from ..core.pipeline import METRIC_FIELDS
 from .chart import BarChartWidget
@@ -83,18 +83,18 @@ class GswDockWidget(QDockWidget):
     SETTINGS_ORGANIZATION = "GSW Tools"
     SETTINGS_APPLICATION = "gsw_tools"
 
-    def __init__(self, iface, parent: Optional[QWidget] = None) -> None:
+    def __init__(self, iface, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.iface = iface
         self._settings = QSettings(self.SETTINGS_ORGANIZATION, self.SETTINGS_APPLICATION)
-        self._aoi: Optional[Aoi] = None
-        self._aoi_layer_id: Optional[str] = None
+        self._aoi: Aoi | None = None
+        self._aoi_layer_id: str | None = None
         self._task = None
         self._busy = False
         self._message = None
         self._draw_tool = None
-        self._stats_rows: List[Dict[str, object]] = []
-        self._stats_geometries: List[tuple] = []
+        self._stats_rows: list[dict[str, object]] = []
+        self._stats_geometries: list[tuple] = []
         self._stats_crs = None
         self._stats_name = "aoi"
         self._table_columns = [("feature_id", self.tr("Feature"))] + list(METRIC_FIELDS)
@@ -172,7 +172,7 @@ class GswDockWidget(QDockWidget):
         checks = QWidget(box)
         checks_layout = QVBoxLayout(checks)
         checks_layout.setContentsMargins(0, 0, 0, 0)
-        self._layer_checks: Dict[str, QCheckBox] = {}
+        self._layer_checks: dict[str, QCheckBox] = {}
         for key in LAYER_KEYS:
             check = QCheckBox(LAYERS[key].name_en, checks)
             check.setToolTip(LAYERS[key].description_en)
@@ -351,7 +351,7 @@ class GswDockWidget(QDockWidget):
     def _current_version(self):
         return list(VERSIONS.values())[self._version_combo.currentIndex()]
 
-    def _selected_layer_keys(self) -> List[str]:
+    def _selected_layer_keys(self) -> list[str]:
         return [key for key in LAYER_KEYS if self._layer_checks[key].isChecked()]
 
     def _refresh_estimate(self) -> None:
@@ -602,7 +602,7 @@ class GswDockWidget(QDockWidget):
             Qgis.Success,
         )
 
-    def _build_stats_layer(self) -> Optional[QgsVectorLayer]:
+    def _build_stats_layer(self) -> QgsVectorLayer | None:
         crs = self._stats_crs or QgsCoordinateReferenceSystem("EPSG:4326")
         metric_fields = "&".join(
             f"field={name}:double(12,3)" for name, _label in METRIC_FIELDS
@@ -756,10 +756,8 @@ class GswDockWidget(QDockWidget):
 
     def _hide_progress(self) -> None:
         if self._message is not None:
-            try:
+            with suppress(Exception):  # pragma: no cover - интерфейс может отсутствовать
                 self.iface.messageBar().popWidget(self._message)
-            except Exception:  # pragma: no cover
-                pass
             self._message = None
 
     def _notify(self, text: str, level) -> None:

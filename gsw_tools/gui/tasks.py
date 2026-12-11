@@ -7,8 +7,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Tuple
 
 from qgis.core import QgsTask
 
@@ -17,7 +17,7 @@ from ..core.constants import DEFAULT_VERSION, DatasetVersion
 from ..core.tiles import Tile
 
 #: Элемент списка районов: ``(id, wkt, bbox)``.
-FeatureItem = Tuple[object, str, Tuple[float, float, float, float]]
+FeatureItem = tuple[object, str, tuple[float, float, float, float]]
 
 
 def _cancel_flag():
@@ -39,8 +39,8 @@ class DownloadTask(QgsTask):
         mode: int,
         cache_dir: Path,
         out_dir: Path,
-        bbox: Tuple[float, float, float, float],
-        cutline_wkt: Optional[str] = None,
+        bbox: tuple[float, float, float, float],
+        cutline_wkt: str | None = None,
         aoi_name: str = "aoi",
     ) -> None:
         super().__init__("GSW: download and clip", _cancel_flag())
@@ -53,7 +53,7 @@ class DownloadTask(QgsTask):
         self.bbox = bbox
         self.cutline_wkt = cutline_wkt
         self.aoi_name = aoi_name
-        self.outputs: List[Tuple[Path, str]] = []
+        self.outputs: list[tuple[Path, str]] = []
         self.error = ""
 
     def run(self) -> bool:  # noqa: D102 - QgsTask API
@@ -107,7 +107,7 @@ class StatsTask(QgsTask):
         self.mode = mode
         self.cache_dir = Path(cache_dir)
         self.with_extent = with_extent
-        self.rows: List[Dict[str, object]] = []
+        self.rows: list[dict[str, object]] = []
         self.error = ""
 
     def run(self) -> bool:  # noqa: D102 - QgsTask API

@@ -13,8 +13,7 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
-from functools import lru_cache
-from typing import FrozenSet, List, Tuple
+from functools import cache
 
 from .constants import DEFAULT_VERSION, LAYERS, TILE_SIZE_DEG, DatasetVersion
 
@@ -78,7 +77,7 @@ class Tile:
         return f"{format_lon(self.lon_ul)}_{format_lat(self.lat_ul)}"
 
     @property
-    def bounds(self) -> Tuple[float, float, float, float]:
+    def bounds(self) -> tuple[float, float, float, float]:
         """Границы тайла ``(west, south, east, north)`` в EPSG:4326."""
         return (
             float(self.lon_ul),
@@ -106,7 +105,7 @@ def parse_name(name: str) -> Tile:
     return Tile(lon, lat)
 
 
-def normalize_lon_interval(west: float, east: float) -> List[Tuple[float, float]]:
+def normalize_lon_interval(west: float, east: float) -> list[tuple[float, float]]:
     """Разбивает интервал долгот на части внутри ``[-180, 180]``.
 
     Понимает три способа задать AOI:
@@ -161,7 +160,7 @@ def tiles_for_bbox(
     east: float,
     north: float,
     version: DatasetVersion = DEFAULT_VERSION,
-) -> List[Tile]:
+) -> list[Tile]:
     """Возвращает упорядоченный список тайлов, покрывающих bbox AOI.
 
     AOI за пределами покрытия версии (например, Антарктика в V1.5) обрезается;
@@ -192,7 +191,7 @@ def tiles_for_bbox(
     if len(lat_indices) == 0:
         raise ValueError(f"AOI is outside the coverage of {version.label}")
 
-    tiles: List[Tile] = []
+    tiles: list[Tile] = []
     for part_west, part_east in normalize_lon_interval(west, east):
         for i in _lon_indices(part_west, part_east):
             for m in lat_indices:
@@ -200,8 +199,8 @@ def tiles_for_bbox(
     return sorted(set(tiles))
 
 
-@lru_cache(maxsize=None)
-def known_tiles(version: DatasetVersion = DEFAULT_VERSION) -> FrozenSet[Tile]:
+@cache
+def known_tiles(version: DatasetVersion = DEFAULT_VERSION) -> frozenset[Tile]:
     """Тайлы, наличие которых подтверждено листингом хранилища.
 
     Для версий без проверенного инвентаря возвращает пустое множество —

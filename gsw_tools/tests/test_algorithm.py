@@ -121,8 +121,8 @@ class TestEndToEnd:
         tile_bytes = _make_tile_bytes(800, 10.0, 10.1, 7)
         server = FakeServer()
         server.files = {
-            f"https://s3.waw4-1.cloudferro.com/swift/v1/global-surface-water"
-            f"/download2024/Aggregated/VER1-5/occurrence/occurrence_10E_20N_v1_5_2024.tif": tile_bytes
+            "https://s3.waw4-1.cloudferro.com/swift/v1/global-surface-water"
+            "/download2024/Aggregated/VER1-5/occurrence/occurrence_10E_20N_v1_5_2024.tif": tile_bytes
         }
         monkeypatch.setattr(
             "gsw_tools.core.download.urllib.request.urlopen", server.urlopen

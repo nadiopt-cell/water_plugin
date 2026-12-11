@@ -8,14 +8,13 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 from .constants import LAYERS
 
 STYLE_DIR = Path(__file__).resolve().parents[1] / "resources" / "styles"
 
 
-def style_path(layer_key: str) -> Optional[Path]:
+def style_path(layer_key: str) -> Path | None:
     """Путь к ``.qml`` слоя или ``None``, если стиля ещё нет."""
     if layer_key not in LAYERS:
         raise ValueError(f"Unknown layer: {layer_key!r}")
