@@ -117,6 +117,15 @@ is about 774 m².
 
 Details and measurements: `docs/data_notes.md`.
 
+## Poster
+
+![Toktogul Reservoir, surface water dynamics 1984-2024](docs/poster/toktogul_water_dynamics.png)
+
+A print-ready poster (3200 × 2100 px) built from the plugin's own output: JRC GSW transitions for the
+**Toktogul Reservoir** (Naryn River, Kyrgyzstan). A quarter of its maximum water area — 75 km² of
+301 km² — is a drawdown zone (`Permanent to seasonal` plus `Lost seasonal`), which is what the yellow
+and pink ring around the reservoir shows.
+
 ## Limitations
 
 - A 10° tile is heavy: a large AOI with several layers can mean hundreds of megabytes. The plugin

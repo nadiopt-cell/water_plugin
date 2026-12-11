@@ -9,3 +9,9 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .venv/dist/
+
+# локальные секреты (не коммитить)
+гитхаб.txt
+*.token
+.env
+secrets*
