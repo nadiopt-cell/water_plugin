@@ -126,7 +126,10 @@ def build_mosaic(
 
     push_info(feedback, f"Сборка мозаики из {len(files)} тайл(ов) → {out_path.name}")
 
-    virtual = gdal.BuildVRT("", files, resolution="highest")
+    try:
+        virtual = gdal.BuildVRT("", files, resolution="highest")
+    except RuntimeError as exc:
+        raise MosaicError(f"Не удалось построить VRT из тайлов JRC GSW: {exc}") from exc
     if virtual is None:
         raise MosaicError("Не удалось построить VRT из тайлов JRC GSW")
 
@@ -154,7 +157,12 @@ def build_mosaic(
             options["cutlineLayer"] = _CUTLINE_LAYER
             options["cropToCutline"] = True
 
-        result = gdal.Warp(str(out_path), virtual, **options)
+        try:
+            result = gdal.Warp(str(out_path), virtual, **options)
+        except RuntimeError as exc:
+            if is_canceled(feedback):
+                raise MosaicCanceled(f"Сборка мозаики отменена: {out_path.name}") from exc
+            raise MosaicError(f"GDAL Warp не смог создать {out_path}: {exc}") from exc
     finally:
         virtual = None
         if cutline_path is not None:
