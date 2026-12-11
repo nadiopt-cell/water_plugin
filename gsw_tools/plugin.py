@@ -36,11 +36,20 @@ class GswPlugin:
         self.iface.addPluginToMenu("&GSW Tools", self.action)
         self.iface.addToolBarIcon(self.action)
 
-        self.provider = GswProcessingProvider()
-        QgsApplication.processingRegistry().addProvider(self.provider)
+        self.initProcessing()
 
         self.dock = GswDockWidget(self.iface, self.iface.mainWindow())
         self.iface.addDockWidget(DOCK_RIGHT_AREA, self.dock)
+
+    def initProcessing(self) -> None:  # noqa: N802 - имя требуется QGIS
+        """Регистрирует алгоритмы Processing.
+
+        QGIS вызывает этот метод и без GUI (например, ``qgis_process``), поэтому
+        провайдер регистрируется здесь, а не в ``initGui``.
+        """
+        if self.provider is None:
+            self.provider = GswProcessingProvider()
+            QgsApplication.processingRegistry().addProvider(self.provider)
 
     def unload(self) -> None:
         if self.action is not None:
