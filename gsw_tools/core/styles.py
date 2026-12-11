@@ -1,8 +1,8 @@
 """Стили слоёв GSW.
 
-Здесь — подключение готовых ``.qml`` из ``resources/styles``. Сами палитры
-и файлы стилей добавляются на шаге 5 плана; пока функция просто сообщает,
-что стиля нет, и слой показывается со встроенной палитрой GeoTIFF.
+Готовые ``.qml`` лежат в ``resources/styles`` и генерируются скриптом
+``scripts/build_styles.py`` (палитры — в нём, подписи классов — из
+``core.constants``). Здесь только подключение стиля к растровому слою.
 """
 
 from __future__ import annotations
@@ -24,9 +24,15 @@ def style_path(layer_key: str) -> Optional[Path]:
 
 
 def apply_to_layer(raster_layer, layer_key: str) -> bool:
-    """Применяет стиль к растровому слою QGIS. ``True`` — стиль применён."""
+    """Применяет стиль к растровому слою QGIS. ``True`` — стиль применён.
+
+    ``QgsMapLayer.loadNamedStyle`` возвращает пару ``(сообщение, успех)``
+    (в старых версиях — просто ``bool``), поэтому проверяем оба варианта.
+    """
     path = style_path(layer_key)
     if path is None:
         return False
-    ok, _message = raster_layer.loadNamedStyle(str(path))
-    return bool(ok)
+    result = raster_layer.loadNamedStyle(str(path))
+    if isinstance(result, tuple):
+        return bool(result[-1])
+    return bool(result)
