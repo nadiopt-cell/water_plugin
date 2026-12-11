@@ -8,16 +8,17 @@
 from __future__ import annotations
 
 import re
-from contextlib import nullcontext
 from pathlib import Path
-from typing import List, Optional, Sequence, Tuple
+from typing import Optional, Sequence, Tuple
 
 from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import (
     QgsApplication,
     QgsProcessing,
     QgsProcessingAlgorithm,
+    QgsProcessingContext,
     QgsProcessingException,
+    QgsProcessingLayerPostProcessorInterface,
     QgsProcessingParameterBoolean,
     QgsProcessingParameterEnum,
     QgsProcessingParameterExtent,
@@ -25,8 +26,6 @@ from qgis.core import (
     QgsProcessingParameterFile,
     QgsProcessingOutputMultipleLayers,
     QgsProcessingParameterFolderDestination,
-    QgsProject,
-    QgsRasterLayer,
 )
 
 from ..core import aoi as aoi_module
@@ -39,8 +38,21 @@ from ..core.constants import (
     VERSIONS,
 )
 from ..core.tiles import tiles_for_bbox
+from ..gui.compat import FILE_PARAM_FOLDER
 
 CRS_WGS84 = "EPSG:4326"
+
+
+class _StylePostProcessor(QgsProcessingLayerPostProcessorInterface):
+    """Применяет QML-стиль в главном потоке, когда слой загружается в проект."""
+
+    def __init__(self, layer_key: str) -> None:
+        super().__init__()
+        self._layer_key = layer_key
+
+    def postProcessLayer(self, layer, context, feedback) -> None:  # noqa: N802
+        if layer is not None and layer.isValid():
+            styles.apply_to_layer(layer, self._layer_key)
 
 
 class DownloadClipAlgorithm(QgsProcessingAlgorithm):
@@ -144,7 +156,7 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterFile(
                 self.CACHE_DIR,
                 self.tr("Tile cache folder"),
-                behavior=QgsProcessingParameterFile.Folder,
+                behavior=FILE_PARAM_FOLDER,
                 defaultValue=self._default_cache_dir(),
                 optional=True,
             )
@@ -265,13 +277,13 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         if feedback.isCanceled():
             return {}
 
-        if load_result:
-            self._load_results(written, feedback)
-
         if not written:
             raise QgsProcessingException(
                 self.tr("No layers produced: no tiles with data found")
             )
+
+        if load_result:
+            self._load_results(written, context)
 
         feedback.setProgress(100)
         return {
@@ -297,19 +309,24 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
         extent_crs = self.parameterAsExtentCrs(parameters, self.EXTENT, context)
         return aoi_module.from_extent(extent, extent_crs, context.transformContext())
 
-    def _load_results(self, written: Sequence[Tuple[Path, str]], feedback) -> None:
+    def _load_results(
+        self, written: Sequence[Tuple[Path, str]], context: QgsProcessingContext
+    ) -> None:
+        """Просит QGIS загрузить результат в главном потоке.
+
+        Алгоритм может выполняться в фоновой задаче (панель), поэтому
+        ``QgsProject.addMapLayer`` здесь вызывать нельзя: слои и стили
+        подключаются через ``addLayerToLoadOnCompletion``.
+        """
+        self._post_processors = []
         for path, layer_key in written:
-            raster = QgsRasterLayer(str(path), path.stem)
-            if not raster.isValid():
-                feedback.pushWarning(
-                    self.tr("Could not open the result: {path}").format(path=path)
-                )
-                continue
-            if not styles.apply_to_layer(raster, layer_key):
-                feedback.pushInfo(
-                    self.tr("Raster layer opened without custom styling")
-                )
-            QgsProject.instance().addMapLayer(raster)
+            details = QgsProcessingContext.LayerDetails(
+                path.stem, context.project(), self.OUTPUT_LAYERS
+            )
+            post_processor = _StylePostProcessor(layer_key)
+            self._post_processors.append(post_processor)  # живёт вместе с алгоритмом
+            details.setPostProcessor(post_processor)
+            context.addLayerToLoadOnCompletion(str(path), details)
 
     @staticmethod
     def _sanitize(name: str) -> str:

@@ -199,6 +199,17 @@ class TestDownloadTile:
         assert dest.read_bytes() == b"0123456789"
         assert server.gets()[-1][2] == "bytes=8-"
 
+    def test_complete_part_file_is_renamed_without_download(self, server, tmp_path: Path) -> None:
+        server.files[URL] = b"0123456789"
+        dest = tmp_path / "a.tif"
+        dest.with_name("a.tif.part").write_bytes(b"0123456789")
+
+        outcome = download.download_tile(URL, dest)
+
+        assert outcome.status == download.STATUS_DOWNLOADED
+        assert dest.read_bytes() == b"0123456789"
+        assert not server.gets()
+
     def test_cancel_removes_part_file(self, server, tmp_path: Path) -> None:
         server.files[URL] = b"0123456789"
         dest = tmp_path / "a.tif"

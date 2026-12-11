@@ -12,7 +12,7 @@ from contextlib import nullcontext
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from qgis.PyQt.QtCore import QCoreApplication, QVariant
+from qgis.PyQt.QtCore import QCoreApplication
 from qgis.core import (
     QgsApplication,
     QgsCoordinateReferenceSystem,
@@ -37,7 +37,8 @@ from qgis.core import (
 from ..core import download, mosaic, pipeline
 from ..core.constants import CACHE_DIR_NAME, MAX_TILES_WITHOUT_CONFIRM, VERSIONS
 from ..core.pipeline import METRIC_FIELDS
-from ..core.tiles import tile_url, tiles_for_bbox
+from ..core.tiles import tiles_for_bbox
+from ..gui.compat import FIELD_DOUBLE, FIELD_STRING, FILE_PARAM_FOLDER
 
 CRS_WGS84 = "EPSG:4326"
 
@@ -130,7 +131,7 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterFile(
                 self.CACHE_DIR,
                 self.tr("Tile cache folder"),
-                behavior=QgsProcessingParameterFile.Folder,
+                behavior=FILE_PARAM_FOLDER,
                 defaultValue=self._default_cache_dir(),
                 optional=True,
             )
@@ -195,7 +196,8 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
         except ValueError as exc:
             raise QgsProcessingException(str(exc)) from exc
 
-        estimated_mb = download.estimate_size_mb(tiles, ["transitions"])
+        needed = ["transitions"] + (["extent"] if with_extent else [])
+        estimated_mb = download.estimate_size_mb(tiles, needed)
         feedback.pushInfo(
             self.tr("Polygons: {count}; tiles: {tiles}; ~{size}").format(
                 count=len(geometries), tiles=len(tiles), size=download.human_mb(estimated_mb)
@@ -208,7 +210,6 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
                 ).format(count=len(tiles), size=download.human_mb(estimated_mb))
             )
 
-        needed = ["transitions"] + (["extent"] if with_extent else [])
         context_manager = mosaic.network_config() if mode == self.MODE_VSICURL else nullcontext()
 
         with context_manager:
@@ -223,6 +224,8 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
             rows = pipeline.zone_rows(
                 datasets, features, feedback=feedback, progress_start=30.0, progress_span=60.0
             )
+            if feedback.isCanceled():
+                return {}
 
             for row, item in zip(rows, geometries):
                 feature = QgsFeature(fields)
@@ -280,11 +283,11 @@ class WaterStatsAlgorithm(QgsProcessingAlgorithm):
     def _prepare_output(self, parameters, context, source, id_field: str):
         fields = QgsFields()
         if id_field:
-            id_attribute = QgsField("feature_id", QVariant.String)
+            id_attribute = QgsField("feature_id", FIELD_STRING)
             id_attribute.setLength(64)
             fields.append(id_attribute)
         for name, _label in METRIC_FIELDS:
-            attribute = QgsField(name, QVariant.Double)
+            attribute = QgsField(name, FIELD_DOUBLE)
             attribute.setLength(12)
             attribute.setPrecision(4)
             fields.append(attribute)

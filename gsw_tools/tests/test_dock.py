@@ -99,6 +99,19 @@ class TestHelpers:
         assert layer.crs().authid() == "EPSG:4326"
         assert round(layer.extent().xMinimum(), 6) == 10.0
 
+    def test_collect_features_for_extent(self, dock) -> None:
+        dock._aoi = from_bounds(72.6, 41.7, 72.8, 41.9)
+        dock._aoi_layer_id = None
+
+        features, geometries, crs, name = dock._collect_features()
+
+        assert len(features) == 1
+        assert features[0][0] == 0
+        assert features[0][1].upper().startswith("POLYGON")
+        assert crs.authid() == "EPSG:4326"
+        assert name == "aoi"
+        assert geometries[0][0].boundingBox().xMinimum() == pytest.approx(72.6)
+
     def test_chart_accepts_data(self, dock) -> None:
         dock._stats_rows = [
             {"feature_id": 1, "perm_km2": 10.0, "seas_km2": 1.0, "new_km2": 0.0},
@@ -106,6 +119,32 @@ class TestHelpers:
         dock._update_chart()
         # после обновления в раскладке графика появляется виджет
         assert dock._chart.layout().count() == 1
+
+    def test_task_error_is_reported(self, dock, monkeypatch) -> None:
+        messages = []
+        monkeypatch.setattr(dock, "_notify", lambda text, level: messages.append(text))
+
+        class StubTask:
+            error = "boom"
+            def isCanceled(self):
+                return False
+
+        dock._on_task_terminated(StubTask())
+
+        assert messages == ["boom"]
+
+    def test_task_cancellation_is_reported(self, dock, monkeypatch) -> None:
+        messages = []
+        monkeypatch.setattr(dock, "_notify", lambda text, level: messages.append(text))
+
+        class StubTask:
+            error = ""
+            def isCanceled(self):
+                return True
+
+        dock._on_task_terminated(StubTask())
+
+        assert messages == ["Operation canceled"]
 
     def test_table_filling(self, dock) -> None:
         dock._stats_rows = [{"feature_id": "x", "perm_km2": 1.5, "water_pct": 99.0}]

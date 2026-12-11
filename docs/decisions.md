@@ -98,3 +98,22 @@ Processing остаются для панели «Инструменты обр�
 `feature_id` + метрики). Экспорт: CSV (разделитель `;`, utf-8-sig — для Excel) и PNG графика.
 Автосохранение GPKG не делается, чтобы не засорять папку результатов — пользователь
 сохраняет слой сам.
+## D-011. Правки по код-ревью v0.1.0
+
+- **/vsicurl/**: `download.remote_size()` получает обычный `https://`-адрес, префикс `/vsicurl/`
+  добавляется только к источнику для GDAL. До этого urllib падал с `ValueError: unknown url type`,
+  то есть режим «читать по сети» не работал вовсе.
+- **Загрузка слоёв алгоритмом**: результат подключается через
+  `QgsProcessingContext.addLayerToLoadOnCompletion()` и `QgsProcessingLayerPostProcessorInterface`
+  (стиль применяется в главном потоке). `QgsProject.addMapLayer()` внутри алгоритма небезопасен,
+  если он выполняется в `QgsProcessingAlgRunnerTask`.
+- **Ошибки фоновых задач**: `taskTerminated` обрабатывается отдельно и показывает `task.error`
+  (отмена — сообщением Info). Раньше при `run() == False` пользователь не видел ничего.
+- **GDAL**: пути в `/vsimem/` уникальны (uuid), опции `network_config()` ставятся thread-local.
+- **stats**: убрана запись атрибута в модуль `math`, `geometry_bounds()` возвращает
+  `(west, south, east, north)` как обещает docstring.
+- **download**: полностью докачанный `.part` переименовывается без повторного запроса; отмена
+  проверяется перед каждым тайлом.
+- **Qt5/Qt6**: перечисления и типы полей собраны в `gui/compat.py` (`FILE_PARAM_FOLDER`,
+  `FIELD_STRING/FIELD_DOUBLE`, `MSG_YES/MSG_NO`, `VECTOR_LAYER`, `POLYGON_GEOMETRY`); выбор
+  между `QMetaType` и `QVariant` проверяется пробным созданием `QgsField`.

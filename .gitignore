@@ -8,10 +8,11 @@ dist/
 *.zip
 .pytest_cache/
 .ruff_cache/
-.venv/dist/
+.venv/
+output/
 
-# локальные секреты (не коммитить)
-гитхаб.txt
+# Р»РѕРєР°Р»СЊРЅС‹Рµ СЃРµРєСЂРµС‚С‹ (РЅРµ РєРѕРјРјРёС‚РёС‚СЊ)
+РіРёС‚С…Р°Р±.txt
 *.token
 .env
 secrets*

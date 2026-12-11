@@ -140,7 +140,7 @@ class TestEndToEnd:
             algorithm.CLIP: True,
             algorithm.CACHE_DIR: str(tmp_path / "cache"),
             algorithm.OUTPUT_DIR: str(tmp_path / "out"),
-            algorithm.LOAD: False,
+            algorithm.LOAD: True,
             algorithm.ALLOW_LARGE: True,
         }
 
@@ -152,6 +152,8 @@ class TestEndToEnd:
 
         assert ok, "алгоритм завершился с ошибкой"
         assert results[algorithm.OUTPUT_DIR] == str(tmp_path / "out")
+        # слои не добавляются из алгоритма напрямую — только через контекст
+        assert len(context.layersToLoadOnCompletion()) == 1
 
         from osgeo import gdal
 

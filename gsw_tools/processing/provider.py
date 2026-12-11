@@ -5,7 +5,7 @@ from __future__ import annotations
 from importlib import import_module
 from pathlib import Path
 
-from qgis.core import QgsProcessingProvider
+from qgis.core import Qgis, QgsMessageLog, QgsProcessingProvider
 from qgis.PyQt.QtGui import QIcon
 
 RESOURCES_DIR = Path(__file__).resolve().parents[1] / "resources"
@@ -41,6 +41,11 @@ class GswProcessingProvider(QgsProcessingProvider):
         for module_name, class_name in _ALGORITHMS:
             try:
                 module = import_module(f"{__package__}.{module_name}")
-            except ImportError:
+            except ImportError as exc:
+                QgsMessageLog.logMessage(
+                    f"Failed to load algorithm module {module_name}: {exc}",
+                    "GSW Tools",
+                    Qgis.Warning,
+                )
                 continue
             self.addAlgorithm(getattr(module, class_name)())

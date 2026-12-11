@@ -107,4 +107,4 @@ class TestZonalStats:
         assert area == pytest.approx(expected, rel=1e-9)
 
     def test_geometry_bounds(self) -> None:
-        assert stats.geometry_bounds("POLYGON ((1 2, 3 2, 3 4, 1 2))") == (1.0, 3.0, 2.0, 4.0)
+        assert stats.geometry_bounds("POLYGON ((1 2, 3 2, 3 4, 1 2))") == (1.0, 2.0, 3.0, 4.0)

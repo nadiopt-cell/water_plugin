@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import uuid
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator, Optional, Sequence, Tuple
@@ -17,7 +18,6 @@ from .feedback import is_canceled, report, push_info
 CREATION_OPTIONS = ["TILED=YES", "COMPRESS=DEFLATE", "PREDICTOR=2", "BIGTIFF=IF_SAFER"]
 
 _CUTLINE_LAYER = "cutline"
-_CUTLINE_PATH = "/vsimem/gsw_cutline.geojson"
 
 
 class MosaicError(RuntimeError):
@@ -54,14 +54,17 @@ def network_config(timeout: float = 30.0) -> Iterator[None]:
         "GDAL_HTTP_MAX_RETRY": "2",
         "GDAL_HTTP_RETRY_DELAY": "2",
     }
-    previous = {key: gdal.GetConfigOption(key) for key in options}
+    # Thread-local варианты не конфликтуют между фоновыми задачами.
+    get_option = getattr(gdal, "GetThreadLocalConfigOption", gdal.GetConfigOption)
+    set_option = getattr(gdal, "SetThreadLocalConfigOption", gdal.SetConfigOption)
+    previous = {key: get_option(key) for key in options}
     try:
         for key, value in options.items():
-            gdal.SetConfigOption(key, value)
+            set_option(key, value)
         yield
     finally:
         for key, value in previous.items():
-            gdal.SetConfigOption(key, value)
+            set_option(key, value)
 
 
 def _write_cutline(wkt: str) -> str:
@@ -69,8 +72,9 @@ def _write_cutline(wkt: str) -> str:
     gdal = _gdal()
     from osgeo import ogr, osr
 
-    if gdal.VSIStatL(_CUTLINE_PATH) is not None:
-        gdal.Unlink(_CUTLINE_PATH)
+    cutline_path = f"/vsimem/gsw_cutline_{uuid.uuid4().hex}.geojson"
+    if gdal.VSIStatL(cutline_path) is not None:
+        gdal.Unlink(cutline_path)
 
     geometry = ogr.CreateGeometryFromWkt(wkt)
     if geometry is None:
@@ -80,14 +84,14 @@ def _write_cutline(wkt: str) -> str:
     srs.ImportFromEPSG(4326)
     srs.SetAxisMappingStrategy(osr.OAMS_TRADITIONAL_GIS_ORDER)
 
-    data_source = ogr.GetDriverByName("GeoJSON").CreateDataSource(_CUTLINE_PATH)
+    data_source = ogr.GetDriverByName("GeoJSON").CreateDataSource(cutline_path)
     layer = data_source.CreateLayer(_CUTLINE_LAYER, srs, ogr.wkbPolygon)
     feature = ogr.Feature(layer.GetLayerDefn())
     feature.SetGeometry(geometry)
     layer.CreateFeature(feature)
     feature = None
     data_source = None
-    return _CUTLINE_PATH
+    return cutline_path
 
 
 def open_vrt(sources: Sequence[str]):

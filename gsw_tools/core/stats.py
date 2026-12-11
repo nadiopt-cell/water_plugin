@@ -20,6 +20,7 @@
 from __future__ import annotations
 
 import math
+import uuid
 from dataclasses import dataclass, field
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -48,8 +49,8 @@ WATER_CODES: Tuple[int, ...] = tuple(range(1, 11))
 
 
 def _antiderivative(lat_deg: float) -> float:
-    math.radians_value = math.radians(lat_deg)
-    u = math.sin(math.radians_value)
+    rad = math.radians(lat_deg)
+    u = math.sin(rad)
     return u / (2.0 * (1.0 - WGS84_E2 * u * u)) + math.log(
         (1.0 + WGS84_E * u) / (1.0 - WGS84_E * u)
     ) / (4.0 * WGS84_E)
@@ -308,14 +309,16 @@ def geometry_bounds(wkt: str) -> Tuple[float, float, float, float]:
     geometry = ogr.CreateGeometryFromWkt(wkt)
     if geometry is None:
         raise ValueError("Could not parse the polygon WKT")
-    return geometry.GetEnvelope()  # (minX, maxX, minY, maxY)
+    min_x, max_x, min_y, max_y = geometry.GetEnvelope()
+    return (min_x, min_y, max_x, max_y)
 
 
-def _polygon_path(wkt: str, path: str = "/vsimem/gsw_stats_polygon.geojson") -> str:
+def _polygon_path(wkt: str, path: Optional[str] = None) -> str:
     """Пишет полигон в ``/vsimem`` как GeoJSON и возвращает путь."""
     gdal = _gdal()
     from osgeo import ogr, osr
 
+    path = path or f"/vsimem/gsw_stats_polygon_{uuid.uuid4().hex}.geojson"
     if gdal.VSIStatL(path) is not None:
         gdal.Unlink(path)
 

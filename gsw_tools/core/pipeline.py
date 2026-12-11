@@ -80,14 +80,16 @@ def fetch_sources(
     done = 0
     for layer in layers:
         for tile in tiles:
-            url = mosaic.vsicurl_url(tile_url(tile, layer, version))
+            raw_url = tile_url(tile, layer, version)
             try:
-                available = download.remote_size(url) is not None
+                # remote_size работает с обычным HTTP-адресом: префикс /vsicurl/
+                # понимает только GDAL, urllib на нём падает с ValueError.
+                available = download.remote_size(raw_url) is not None
             except download.DownloadError as exc:
                 push_warning(feedback, str(exc))
                 available = False
             if available:
-                sources.setdefault(layer, []).append(url)
+                sources.setdefault(layer, []).append(mosaic.vsicurl_url(raw_url))
             done += 1
             report(feedback, progress_start + done / total * progress_span)
         if not sources.get(layer):

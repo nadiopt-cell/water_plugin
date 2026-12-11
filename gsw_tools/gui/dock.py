@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import csv
 import re
-from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -19,12 +18,10 @@ from qgis.core import (
     QgsCoordinateReferenceSystem,
     QgsFeature,
     QgsGeometry,
-    QgsMapLayer,
     QgsProject,
     QgsRasterLayer,
     QgsRectangle,
     QgsVectorLayer,
-    QgsWkbTypes,
 )
 from qgis.gui import QgsMapToolExtent
 from qgis.PyQt.QtCore import QSettings, QTimer
@@ -54,7 +51,16 @@ from ..core.constants import CACHE_DIR_NAME, LAYERS, LAYER_KEYS, VERSIONS
 from ..core.download import estimate_size_mb, human_mb, needs_confirmation
 from ..core.pipeline import METRIC_FIELDS
 from .chart import BarChartWidget
-from .compat import ALIGN_RIGHT, DOCK_LEFT_AREA, DOCK_RIGHT_AREA
+from .compat import (
+    ALIGN_RIGHT,
+    ALIGN_VCENTER,
+    DOCK_LEFT_AREA,
+    DOCK_RIGHT_AREA,
+    MSG_NO,
+    MSG_YES,
+    POLYGON_GEOMETRY,
+    VECTOR_LAYER,
+)
 from .tasks import DownloadTask, StatsTask
 
 #: Категории для графика: (имя атрибута, подпись).
@@ -91,7 +97,6 @@ class GswDockWidget(QDockWidget):
         self._stats_geometries: List[tuple] = []
         self._stats_crs = None
         self._stats_name = "aoi"
-        self._temp_layers: List[QgsVectorLayer] = []
         self._table_columns = [("feature_id", self.tr("Feature"))] + list(METRIC_FIELDS)
 
         self.setObjectName("gswToolsDock")
@@ -415,10 +420,10 @@ class GswDockWidget(QDockWidget):
                 self.tr("The area covers {count} tiles (~{size}). Continue?").format(
                     count=len(tiles), size=human_mb(estimate_size_mb(tiles, layers))
                 ),
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
+                MSG_YES | MSG_NO,
+                MSG_NO,
             )
-            if answer != QMessageBox.Yes:
+            if answer != MSG_YES:
                 return
 
         task = DownloadTask(
@@ -454,10 +459,10 @@ class GswDockWidget(QDockWidget):
                 self.tr("The area covers {count} tiles (~{size}). Continue?").format(
                     count=len(tiles), size=human_mb(estimate_size_mb(tiles, needed))
                 ),
-                QMessageBox.Yes | QMessageBox.No,
-                QMessageBox.No,
+                MSG_YES | MSG_NO,
+                MSG_NO,
             )
-            if answer != QMessageBox.Yes:
+            if answer != MSG_YES:
                 return
 
         features, geometries, crs, name = self._collect_features()
@@ -490,10 +495,20 @@ class GswDockWidget(QDockWidget):
             source_crs = layer.crs()
             name = layer.name()
         else:
-            layer = self._aoi_polygon_layer()
-            selected = list(layer.getFeatures())
-            source_crs = layer.crs()
-            name = "aoi"
+            geometry = QgsGeometry.fromRect(QgsRectangle(*self._aoi.bbox))
+            box = geometry.boundingBox()
+            return (
+                [
+                    (
+                        0,
+                        geometry.asWkt(),
+                        (box.xMinimum(), box.yMinimum(), box.xMaximum(), box.yMaximum()),
+                    )
+                ],
+                [(geometry, 0)],
+                QgsCoordinateReferenceSystem("EPSG:4326"),
+                "aoi",
+            )
 
         features, geometries = [], []
         for feature in selected:
@@ -514,7 +529,7 @@ class GswDockWidget(QDockWidget):
 
     def _run_task(self, task, on_finished) -> None:
         task.taskCompleted.connect(lambda: self._on_task_finished(task, on_finished))
-        task.taskTerminated.connect(self._on_task_done)
+        task.taskTerminated.connect(lambda: self._on_task_terminated(task))
         self._task = task
         self._set_busy(True)
         self._show_progress(task)
@@ -528,9 +543,14 @@ class GswDockWidget(QDockWidget):
             return
         handler(task)
 
-    def _on_task_done(self) -> None:
+    def _on_task_terminated(self, task) -> None:
+        """Задача завершилась неудачей или была отменена (без ``taskCompleted``)."""
         self._hide_progress()
         self._set_busy(False)
+        if task.isCanceled():
+            self._notify(self.tr("Operation canceled"), Qgis.Info)
+        elif task.error:
+            self._notify(task.error, Qgis.Critical)
 
     def _set_busy(self, busy: bool) -> None:
         self._busy = busy
@@ -587,12 +607,11 @@ class GswDockWidget(QDockWidget):
         metric_fields = "&".join(
             f"field={name}:double(12,3)" for name, _label in METRIC_FIELDS
         )
-        definition = (
-            f"Polygon?crs={crs.authid()}&field=feature_id:string(64)&{metric_fields}"
-        )
+        definition = f"Polygon?field=feature_id:string(64)&{metric_fields}"
         layer = QgsVectorLayer(definition, f"gsw_stats_{self._stats_name}", "memory")
         if not layer.isValid():
             return None
+        layer.setCrs(crs)
 
         features = []
         for row, (geometry, fid) in zip(self._stats_rows, self._stats_geometries):
@@ -623,7 +642,7 @@ class GswDockWidget(QDockWidget):
                     text = str(value)
                 item = QTableWidgetItem(text)
                 if column > 0:
-                    item.setTextAlignment(ALIGN_RIGHT | int(item.textAlignment()))
+                    item.setTextAlignment(ALIGN_RIGHT | ALIGN_VCENTER)
                 self._table.setItem(row_index, column, item)
 
     def _update_chart(self) -> None:
@@ -676,9 +695,9 @@ class GswDockWidget(QDockWidget):
         self._layer_combo.blockSignals(True)
         self._layer_combo.clear()
         for layer in QgsProject.instance().mapLayers().values():
-            if layer.type() != QgsMapLayer.VectorLayer:
+            if layer.type() != VECTOR_LAYER:
                 continue
-            if layer.geometryType() != QgsWkbTypes.PolygonGeometry:
+            if layer.geometryType() != POLYGON_GEOMETRY:
                 continue
             self._layer_combo.addItem(layer.name(), layer.id())
         if current:
@@ -697,7 +716,6 @@ class GswDockWidget(QDockWidget):
         feature.setAttributes(["aoi"])
         layer.dataProvider().addFeatures([feature])
         layer.updateExtents()
-        self._temp_layers.append(layer)
         return layer
 
     @staticmethod
@@ -787,6 +805,11 @@ class GswDockWidget(QDockWidget):
         )
         self._settings.setValue("layers", ",".join(self._selected_layer_keys()))
 
-    def closeEvent(self, event) -> None:  # noqa: N802 - имя из Qt
+    def cleanup(self) -> None:
+        """Снимает инструмент рисования и сохраняет настройки."""
+        self._restore_previous_tool()
         self._save_settings()
+
+    def closeEvent(self, event) -> None:  # noqa: N802 - имя из Qt
+        self.cleanup()
         super().closeEvent(event)

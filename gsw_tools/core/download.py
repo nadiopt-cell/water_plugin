@@ -179,6 +179,12 @@ def download_tile(
     last_error = ""
     for attempt in range(1, retries + 2):
         offset = part.stat().st_size if part.exists() else 0
+        if offset == expected:
+            # файл докачан полностью, но не был переименован
+            os.replace(part, dest)
+            if progress is not None:
+                progress(1.0)
+            return DownloadOutcome(STATUS_DOWNLOADED)
         if offset > expected:
             part.unlink(missing_ok=True)
             offset = 0
@@ -261,6 +267,8 @@ def fetch_tiles(
 
     for layer in layers:
         for tile in tiles:
+            if _is_canceled(feedback):
+                raise DownloadCanceled("Download canceled")
             path = cache_path(cache_dir, tile, layer, version)
             url = tile_url(tile, layer, version)
 
