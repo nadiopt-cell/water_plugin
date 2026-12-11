@@ -90,6 +90,21 @@ def _write_cutline(wkt: str) -> str:
     return _CUTLINE_PATH
 
 
+def open_vrt(sources: Sequence[str]):
+    """Строит VRT по списку тайлов (в памяти) и возвращает ``gdal.Dataset``."""
+    gdal = _gdal()
+    files = [str(source) for source in sources]
+    if not files:
+        raise MosaicError("Нет исходных тайлов")
+    try:
+        virtual = gdal.BuildVRT("", files, resolution="highest")
+    except RuntimeError as exc:
+        raise MosaicError(f"Не удалось построить VRT: {exc}") from exc
+    if virtual is None:
+        raise MosaicError("Не удалось построить VRT из тайлов JRC GSW")
+    return virtual
+
+
 def _warp_callback(feedback, start: float, span: float):
     def callback(complete: float, message: str, data) -> int:
         report(feedback, start + span * float(complete))
@@ -126,12 +141,7 @@ def build_mosaic(
 
     push_info(feedback, f"Сборка мозаики из {len(files)} тайл(ов) → {out_path.name}")
 
-    try:
-        virtual = gdal.BuildVRT("", files, resolution="highest")
-    except RuntimeError as exc:
-        raise MosaicError(f"Не удалось построить VRT из тайлов JRC GSW: {exc}") from exc
-    if virtual is None:
-        raise MosaicError("Не удалось построить VRT из тайлов JRC GSW")
+    virtual = open_vrt(files)
 
     options = {
         "format": "GTiff",

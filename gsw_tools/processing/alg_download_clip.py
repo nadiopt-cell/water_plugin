@@ -313,7 +313,6 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
                 source.sourceCrs(), crs_4326, context.transformContext()
             )
             rect = QgsRectangle()
-            rect.setMinimal()
             geometries: List[QgsGeometry] = []
             for feature in source.getFeatures():
                 geometry = feature.geometry()
