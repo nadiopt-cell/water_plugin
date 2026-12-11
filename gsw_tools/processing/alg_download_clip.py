@@ -330,7 +330,9 @@ class DownloadClipAlgorithm(QgsProcessingAlgorithm):
                 return None, None, "aoi"
             union = QgsGeometry.unaryUnion(geometries) if geometries else None
             wkt = union.asWkt() if union is not None and not union.isEmpty() else None
-            return rect, wkt, source.name() or "aoi"
+            underlying = source.source() if hasattr(source, "source") else None
+            name = getattr(underlying, "name", lambda: "")() if underlying is not None else ""
+            return rect, wkt, name or "aoi"
 
         extent = self.parameterAsExtent(parameters, self.EXTENT, context)
         if extent is None or extent.isEmpty():
