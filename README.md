@@ -144,6 +144,7 @@ python-qgis-ltr.bat -m pytest gsw_tools/tests     # full suite inside QGIS Pytho
 python-qgis-ltr.bat scripts/build_styles.py       # regenerate resources/styles/*.qml
 python scripts/build_i18n.py                      # update translations
 python scripts/package_plugin.py                  # build dist/gsw_tools.zip
+python scripts/bundle_code.py                     # one file with the whole source for review
 ```
 
 Layout:
