@@ -1,112 +1,197 @@
-# GSW Tools для QGIS
+# GSW Tools for QGIS
 
-Плагин QGIS 3.28+ для работы с глобальными данными о поверхностных водах
-**JRC Global Surface Water V1.5 (1984–2024)**: скачивание тайлов по области интереса,
-обрезка и мозаика, а также расчёт площадей постоянной, сезонной, новой и потерянной воды.
+QGIS plugin for the **JRC Global Surface Water (V1.5, 1984–2024)** dataset: download tiles for
+an area of interest, mosaic and clip them, and compute water areas per polygon with latitude-correct
+pixel areas.
 
-Данные: EC JRC / Google, Pekel J.-F. et al. (2016), *Nature* 540, 418–422.
-Данные распространяются бесплатно по Copernicus Regulation; при публикации указывайте
-«Source: EC JRC/Google».
+![QGIS](https://img.shields.io/badge/QGIS-3.28%2B-green)
+![License](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)
+![Data](https://img.shields.io/badge/data-EC%20JRC%2FGoogle-0b3d78)
 
-## Возможности
+## Features
 
-**Скачать и обрезать**
-- AOI: текущий экстент карты, выбранные объекты слоя или нарисованный прямоугольник.
-- Любой из шести слоёв: `occurrence`, `change`, `seasonality`, `recurrence`, `transitions`, `extent`.
-- Два режима: скачать тайлы в кэш (с докачкой и проверкой размера) или читать по сети
-  через `/vsicurl/` без полной загрузки.
-- Мозаика и обрезка по контуру AOI, пиксельная сетка 0.00025° сохраняется без интерполяции.
-- Готовый `.qml`-стиль для каждого слоя, слой добавляется в проект.
+**Download & clip**
+- Area of interest: current map extent, selected features of a layer, or a drawn rectangle.
+- Any of the six layers: `occurrence`, `change`, `seasonality`, `recurrence`, `transitions`, `extent`.
+- Two modes: download tiles into a resumable cache (`.part` files, HTTP Range, retries) or stream
+  them over the network with `/vsicurl/` without a full download.
+- Mosaic and clip by the AOI outline (cutline) or bbox; the native 0.00025° pixel grid is kept
+  (no resampling), NoData is set to 255.
+- Each result is loaded with a ready `.qml` style (JRC-like palettes, Russian data labels are not
+  required — legends are in English).
+- Tiles without data (ocean, Antarctica) are skipped silently.
 
-**Статистика воды**
-- Площади по каждому полигону: постоянная, сезонная, эпизодическая, новая, потерянная,
-  сезонная → постоянная, постоянная → сезонная, максимальная площадь воды (слой `extent`).
-- Площадь пикселя считается точно на эллипсоиде WGS84 с поправкой на широту
-  (на 60° пиксель почти вдвое меньше, чем на экваторе).
-- Таблица, диаграмма, экспорт CSV и PNG, векторный слой с атрибутами в проекте.
+**Water statistics**
+- Per polygon: permanent, seasonal, ephemeral, new and lost water, seasonal → permanent and the
+  reverse, maximum water extent, total zone area and water share.
+- Pixel area is computed exactly on the WGS84 ellipsoid, so a pixel at 60° is almost half the
+  equatorial one — no "30 m × 30 m" approximation.
+- Results as a table, a bar chart, a vector layer with attributes, and CSV/PNG export.
 
-## Установка
+**Panel and Processing**
+- Dock panel with background `QgsTask` jobs, progress and cancel in the message bar, volume
+  estimate before download, and a confirmation for large AOIs.
+- The same operations are available as Processing algorithms, so they work in the toolbox,
+  models and `qgis_process`.
 
-Через интерфейс QGIS: **Модули → Управление модулями → Установить из ZIP** и выбрать
-`gsw_tools.zip`. Плагин появится в меню **Модули**, на панели инструментов и в
-**Инструментах обработки** (группа «GSW Tools»).
+## Requirements
 
-Вручную: распаковать архив так, чтобы получился каталог
-`<профиль QGIS>/python/plugins/gsw_tools/`, и перезапустить QGIS.
+- QGIS **3.28 or newer** (Qt5 and Qt6 builds).
+- Nothing else: GDAL, NumPy and Qt come with QGIS. No `pip install` is needed.
+- Internet access to the JRC storage for downloading tiles.
 
-Требования: QGIS 3.28+ (Qt5 и Qt6), Python 3.9+, GDAL из состава QGIS. Ничего дополнительно
-устанавливать не нужно.
+## Installation
 
-## Быстрый старт
+1. Download `gsw_tools.zip` from the [releases page](https://github.com/nadiopt-cell/water_plugin/releases)
+   (or build it with `python scripts/package_plugin.py`).
+2. In QGIS: **Plugins → Manage and Install Plugins → Install from ZIP** → choose the archive.
+3. The plugin appears in the **Plugins** menu, on the toolbar and in the **Processing Toolbox**
+   (group *GSW Tools*).
 
-1. Открыть панель: **Модули → GSW Tools → Панель GSW Tools**.
-2. Выбрать AOI (например, «Текущий экстент карты»).
-3. Отметить слои (по умолчанию `occurrence` и `transitions`).
-4. Посмотреть оценку: число тайлов и примерный объём.
-5. «Скачать и обрезать» — слои добавятся в проект со стилем.
-6. «Посчитать площади» — появится таблица, диаграмма и векторный слой; при необходимости
-   экспортировать CSV или PNG.
+Manual install: unpack so that `<QGIS profile>/python/plugins/gsw_tools/` exists, then restart QGIS.
 
-Те же операции доступны как алгоритмы Processing: «Скачать и обрезать GSW» (`downloadclip`)
-и «Статистика воды по полигонам» (`waterstats`).
+## Quick start
 
-## Ограничения и особенности
+1. Open **Plugins → GSW Tools → GSW Tools panel**.
+2. Pick an area of interest, e.g. *Current map extent*.
+3. Tick the layers you need (default: `occurrence` and `transitions`).
+4. Check the estimate — number of tiles and approximate download size.
+5. **Download and clip** — rasters are added to the project with styles.
+6. **Compute areas** — a table, a chart and a vector layer appear; export CSV or PNG if needed.
 
-- Тайл JRC — 10°×10°, 40 000 × 40 000 пикселей. По умолчанию больше 4 тайлов требуют
-  подтверждения: один слой на большой AOI может занять сотни мегабайт.
-- Тайлов нет южнее 60° ю. ш. (Антарктика) — это «нет данных», а не ошибка.
-- В V1.5 слой `seasonality` посчитан только за 2022–2024; для полной истории нужна склейка
-  с V1.4 (плагин умеет читать V1.4 в режиме совместимости).
-- `GDAL_NODATA` в исходных файлах не задан: плагин сам проставляет 255 при обрезке
-  и трактует 255 как «нет данных».
-- Кэш по умолчанию — `<профиль QGIS>/gsw_cache`; результаты — `<профиль QGIS>/gsw_output`.
+Output files are named `gsw_<layer>_<aoi>.tif`; statistics attributes are `feature_id`,
+`total_km2`, `water_km2`, `water_pct`, `perm_km2`, `seas_km2`, `ephem_km2`, `new_km2`, `lost_km2`,
+`s2p_km2`, `p2s_km2`, `maxext_km2` (names stay within the 10-character Shapefile limit).
 
-## Методика статистики
+## Processing algorithms
 
-«Постоянная» и «сезонная» — состояние **в конце** периода, поэтому они пересекаются
-с «новой» и «потерянной» водой; полные определения — в `docs/decisions.md` (D-007).
-Площадь зоны считается по маске полигона, доля воды — от площади зоны.
+| Algorithm | ID | Key parameters |
+|---|---|---|
+| Download and clip GSW | `gswtools:downloadclip` | AOI layer or extent, layers, dataset version, cache/`vsicurl` mode, cutline, cache and output folders, "add to project", "allow a large AOI" |
+| Water statistics by polygons | `gswtools:waterstats` | polygon layer, optional ID field, `extent` layer switch, version, mode, cache folder, output vector layer, optional CSV |
 
-Проверка на Камском водохранилище (24 полигона OSM): расхождение площади с независимым
-атрибутом `area_km2` составило в среднем 0.95 %.
-
-## Разработка
+Example from the command line:
 
 ```bash
-python -m pytest gsw_tools/tests                     # без QGIS (GDAL-часть пропускается)
-python-qgis-ltr.bat -m pytest gsw_tools/tests        # полный набор в QGIS-питоне
-python-qgis-ltr.bat scripts/build_styles.py          # пересобрать .qml-стили
-python scripts/package_plugin.py                     # собрать dist/gsw_tools.zip
+qgis_process run gswtools:waterstats -- \
+  POLYGONS=/data/aoi.gpkg WITH_EXTENT=false CACHE_DIR=/data/gsw_cache \
+  OUTPUT=/data/stats.gpkg
 ```
 
-Структура: `core/` — логика без GUI (тайлы, загрузка, мозаика, статистика), `processing/` —
-алгоритмы Processing, `gui/` — панель и фоновые задачи, `resources/styles` — `.qml`,
-`tests/` — тесты. Подробности о данных — `docs/data_notes.md`.
+## Statistics method
 
-## Лицензия
+The `transitions` layer is categorical (0–10). Groups are defined as follows
+(full rationale in `docs/decisions.md`, D-007):
 
-Код — GNU GPL v2 или новее (как требуется для публикации в репозитории модулей QGIS).
-Данные JRC GSW — Copernicus, свободное использование с указанием источника.
+| Attribute | Classes | Meaning |
+|---|---|---|
+| `perm_km2` | 1, 2, 7 | water permanent **at the end** of the period |
+| `seas_km2` | 4, 5, 8 | water seasonal **at the end** of the period |
+| `ephem_km2` | 9, 10 | ephemeral water |
+| `new_km2` | 2, 5 | water appeared |
+| `lost_km2` | 3, 6 | water disappeared |
+| `s2p_km2` | 7 | seasonal → permanent |
+| `p2s_km2` | 8 | permanent → seasonal |
+
+`perm_km2` and `seas_km2` describe the end state, so they overlap with `new_km2` and `lost_km2`.
+`water_km2` is the union of classes 1–10; `water_pct` is relative to the zone area.
+
+Pixel area:
+
+```
+A(lat) = (Δλ / 360) · 2π a²(1−e²) · [F(φ₂) − F(φ₁)]
+F(φ)  = sinφ / (2(1−e² sin²φ)) + ln((1+e sinφ)/(1−e sinφ)) / (4e)
+```
+
+with WGS84 `a`, `e`. Total ellipsoid area checks out at 510 065 622 km², and a pixel at the equator
+is about 774 m².
+
+## Data source
+
+- Current version: **V1.5, 1984–2024**, hosted on OpenStack Swift:
+  `https://s3.waw4-1.cloudferro.com/swift/v1/global-surface-water/download2024/Aggregated/VER1-5/`
+- Legacy V1.4 (1984–2021) is still selectable in the plugin; it lives on Google Cloud Storage.
+- Tiles are 10°×10°, 40 000 × 40 000 pixels, EPSG:4326, Byte, with overviews. The 2024 inventory
+  has 504 tiles (lon −180…170, lat −50…80 step 10).
+- `seasonality` in V1.5 covers 2022–2024 only; merge with V1.4 for the full history.
+
+Details and measurements: `docs/data_notes.md`.
+
+## Limitations
+
+- A 10° tile is heavy: a large AOI with several layers can mean hundreds of megabytes. The plugin
+  asks for confirmation above 4 tiles.
+- No data south of 60°S (Antarctica) and for many ocean tiles.
+- GeoTIFF files have no embedded `GDAL_NODATA`; the plugin sets 255 explicitly and treats it as
+  NoData.
+- The UI is English; a Russian translation is prepared as `i18n/gsw_tools_ru.ts` and needs
+  `lrelease` to be compiled into `.qm`.
+
+## Development
+
+```bash
+pytest gsw_tools/tests                            # plain Python (GDAL/QGIS parts skipped)
+python-qgis-ltr.bat -m pytest gsw_tools/tests     # full suite inside QGIS Python (141 tests)
+python-qgis-ltr.bat scripts/build_styles.py       # regenerate resources/styles/*.qml
+python scripts/build_i18n.py                      # update translations
+python scripts/package_plugin.py                  # build dist/gsw_tools.zip
+```
+
+Layout:
+
+```
+gsw_tools/
+  core/        tiles, download, mosaic, stats, pipeline, constants (no GUI)
+  processing/  Processing algorithms and provider
+  gui/         dock panel, background tasks, chart, Qt5/Qt6 helpers
+  resources/   icon and .qml styles
+  tests/       pytest suite
+docs/          data notes and design decisions
+scripts/       style generator, i18n and packaging helpers
+```
+
+The panel never touches QGIS layers from a background thread: it extracts WKT/bboxes on the main
+thread and runs only GDAL/NumPy work in `QgsTask` (see D-009).
+
+## Validation
+
+On the Kama Reservoir (24 OSM riverbank polygons, one tile `50E_60N`), polygon areas computed by
+the plugin differ from the independent OSM `area_km2` attribute by **0.95 % on average**
+(median 0.97 %, max 1.26 %). Totals: 938.89 km² zone area, 929.23 km² water (98.96 %).
+
+## Data attribution and license
+
+Data: Pekel, J.-F., Cottam, A., Gorelick, N., Belward, A.S. (2016).
+*High-resolution mapping of global surface water and its long-term changes.* Nature 540, 418–422.
+<https://doi.org/10.1038/nature20584>
+
+Source: **EC JRC / Google**. The data are produced under the Copernicus Programme and are free of
+charge; publications must include the attribution *"Source: EC JRC/Google"*.
+
+Code: **GNU GPL v2 or later** (see `LICENSE`), as required for plugins published in the QGIS
+plugin repository.
 
 ---
 
-# GSW Tools for QGIS (English)
+## По-русски
 
-QGIS 3.28+ plugin for the JRC Global Surface Water V1.5 (1984–2024) dataset.
+Плагин QGIS 3.28+ для данных **JRC Global Surface Water V1.5 (1984–2024)**: скачивание тайлов по
+области интереса (экстент карты, выбранные объекты, нарисованный прямоугольник), кэш с докачкой
+или чтение по `/vsicurl/`, мозаика с обрезкой по контуру, готовые стили.
 
-- **Download & clip**: pick an AOI (map extent, selected features or drawn rectangle), choose
-  any of the six layers, download tiles into a resumable cache or stream them via `/vsicurl/`,
-  mosaic, clip by the AOI outline and load the result with a ready `.qml` style.
-- **Water statistics**: per-polygon areas of permanent, seasonal, ephemeral, new and lost water,
-  seasonal↔permanent transitions and maximum water extent. Pixel area is computed exactly on the
-  WGS84 ellipsoid with latitude correction. Results come as a table, a chart, a vector layer and
-  CSV/PNG export.
+Отдельно — статистика по полигонам: постоянная, сезонная, эпизодическая, новая и потерянная вода,
+переходы «сезонная ↔ постоянная», максимальная площадь воды (слой `extent`). Площадь пикселя
+считается точно на эллипсоиде WGS84 с поправкой на широту.
 
-Install: **Plugins → Manage and Install Plugins → Install from ZIP** and choose `gsw_tools.zip`.
-Both operations are also available as Processing algorithms (`downloadclip`, `waterstats`).
+**Установка:** `gsw_tools.zip` → *Модули → Управление модулями → Установить из ZIP*.
 
-Limitations: 10°×10° tiles of 40 000² pixels (a large AOI may be hundreds of MB), no data south
-of 60°S, `seasonality` in V1.5 covers 2022–2024 only, V1.4 is available as a legacy option.
+**Панель:** *Модули → GSW Tools → Панель GSW Tools*; те же операции есть в «Инструментах
+обработки» (`gswtools:downloadclip`, `gswtools:waterstats`).
 
-Attribution: Pekel J.-F., Cottam A., Gorelick N., Belward A.S. (2016), *Nature* 540, 418–422.
-Source: EC JRC/Google. License: GPL-2.0-or-later.
+**Проверка:** на Камском водохранилище (24 полигона OSM) площади совпали с независимым атрибутом
+`area_km2` в среднем на 0.95 %.
+
+Подробности — в `docs/data_notes.md` (данные) и `docs/decisions.md` (принятые решения).
+
+Данные: EC JRC / Google, Pekel et al. (2016), Nature 540, 418–422.
+Лицензия кода: GPL-2.0-or-later.
