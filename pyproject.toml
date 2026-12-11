@@ -20,4 +20,4 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 testpaths = ["gsw_tools/tests"]
 pythonpath = ["."]
-addopts = "-q"
+addopts = "-q --basetemp=.cache/pytest"
