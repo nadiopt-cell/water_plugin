@@ -12,7 +12,7 @@ ZIP_PATH = DIST / "gsw_tools.zip"
 
 #: Каталоги и файлы, которые не нужны в установочном архиве.
 EXCLUDE_DIRS = {"__pycache__", "tests", ".pytest_cache"}
-EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".ts"}
+EXCLUDE_SUFFIXES = {".pyc", ".pyo", ".ts", ".zip"}
 
 REQUIRED_KEYS = (
     "name",
