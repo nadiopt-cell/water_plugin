@@ -1,13 +1,13 @@
 [general]
 name=GSW Tools
 description=Download, clip and analyse JRC Global Surface Water (1984-2024)
-version=0.1.0
+version=0.1.1
 qgisMinimumVersion=3.28
 qgisMaximumVersion=3.99
 author=nadiopt
 email=nadiopt-cell@users.noreply.github.com
 about=<p>QGIS plugin for the JRC Global Surface Water dataset.</p><p>Downloads 10x10 degree tiles (V1.5, 1984-2024) into a resumable cache or streams them via /vsicurl/, mosaics, clips by the area of interest and computes permanent, seasonal, new and lost water areas.</p><p>Data: Pekel J.-F., Cottam A., Gorelick N., Belward A.S. (2016), Nature 540, 418-422. Source: EC JRC/Google.</p>
-changelog=0.1.0 - first release: tile download with resumable cache, vsicurl, mosaic and AOI clipping, water statistics, dock panel and Processing algorithms.
+changelog=0.1.1 - code review fixes: /vsicurl/ mode, thread-safe layer loading, task error reporting, Qt5/Qt6 compatibility, lint-clean code. 0.1.0 - first release.
 experimental=False
 deprecated=False
 hasProcessingProvider=yes

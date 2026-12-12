@@ -21,7 +21,7 @@
 *Как попробовать.* Скачать архив из релиза и поставить в QGIS через «Модули → Управление модулями → Установить из ZIP». Нужен QGIS 3.28 или новее, больше ничего доустанавливать не надо.
 
 Код: https://github.com/nadiopt-cell/water_plugin
-Релиз: https://github.com/nadiopt-cell/water_plugin/releases/tag/v0.1.0
+Релиз: https://github.com/nadiopt-cell/water_plugin/releases/latest
 Плакат по Токтогулу: https://github.com/nadiopt-cell/water_plugin/blob/main/docs/poster/toktogul_water_dynamics_ru.png
 
 Данные: Pekel J.-F. et al., 2016, Nature 540, 418–422. Источник: EC JRC / Google.

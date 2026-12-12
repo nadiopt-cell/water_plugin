@@ -23,7 +23,7 @@ Validation: on 24 OSM polygons of the Kama Reservoir, areas computed by the plug
 Install: download `gsw_tools.zip` from the release and use *Plugins → Manage and Install Plugins → Install from ZIP*. Nothing else to install.
 
 Code: https://github.com/nadiopt-cell/water_plugin
-Release: https://github.com/nadiopt-cell/water_plugin/releases/tag/v0.1.0
+Release: https://github.com/nadiopt-cell/water_plugin/releases/latest
 Poster: https://github.com/nadiopt-cell/water_plugin/blob/main/docs/poster/toktogul_water_dynamics.png
 
 Data: Pekel J.-F., Cottam A., Gorelick N., Belward A.S. (2016), Nature 540, 418–422. Source: EC JRC/Google.
